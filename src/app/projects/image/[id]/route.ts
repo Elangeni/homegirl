@@ -16,6 +16,10 @@ export async function GET(_request: Request, ctx: RouteContext<"/projects/image/
   const file = await supabase.storage.from(BUCKET).download(project.image_path);
   if (file.error || !file.data) return new Response("Not found", { status: 404 });
   return new Response(file.data, {
-    headers: { "Content-Type": file.data.type || "application/octet-stream", "Cache-Control": "private, max-age=86400" },
+    headers: {
+      "Content-Type": file.data.type || "application/octet-stream",
+      "Cache-Control": "private, max-age=86400",
+      "X-Content-Type-Options": "nosniff",
+    },
   });
 }
