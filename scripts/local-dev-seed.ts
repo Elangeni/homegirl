@@ -4,7 +4,7 @@
 //
 //   node --env-file=.env.local scripts/local-dev-seed.ts [path/to/catalog.csv]
 //
-// Test sign-in: owner@homegirl.test / local-dev-only-password
+// Test sign-in: owner@example.com / local-dev-only-password
 import { registerHooks } from "node:module";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -24,7 +24,7 @@ const { createClient } = await import("@supabase/supabase-js");
 const { planSeedImport } = await import("../src/lib/seed/plan.ts");
 const { writeSeedImport } = await import("../src/lib/seed/write.ts");
 
-export const LOCAL_OWNER = { email: "owner@homegirl.test", password: "local-dev-only-password" };
+export const LOCAL_OWNER = { email: "owner@example.com", password: "local-dev-only-password" };
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(url)) {
