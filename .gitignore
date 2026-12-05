@@ -29,3 +29,6 @@ fixtures/raw/
 
 # Local preview config
 .claude/launch.json
+
+# Personal setup text (family names etc.): never committed; the repo is public.
+/private/

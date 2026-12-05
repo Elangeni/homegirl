@@ -1,0 +1,250 @@
+.page {
+  gap: 24px;
+  max-width: 880px;
+}
+
+.muted,
+.footer {
+  font-size: var(--type-small-size);
+  line-height: var(--type-small-line);
+  color: var(--muted);
+}
+
+.link {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.error {
+  flex-basis: 100%;
+  padding: 6px 10px;
+  background: var(--accent-soft);
+  font-size: var(--type-small-size);
+  color: var(--ink);
+}
+
+.input {
+  min-height: var(--target-min);
+  padding: 8px 12px;
+  background: var(--white);
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  font-family: var(--font-text);
+  font-size: var(--type-body-size);
+  color: var(--ink);
+}
+
+.input:focus-visible {
+  outline: none;
+  border: 2px solid var(--ink);
+  padding: 7px 11px;
+}
+
+/* Shopping goal */
+
+.goal {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px;
+  background: var(--surface);
+}
+
+.goalReached {
+  background: var(--accent-soft);
+}
+
+.goalHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+}
+
+.goalName {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--type-title-size);
+  line-height: var(--type-title-line);
+  letter-spacing: var(--type-title-track);
+}
+
+.goalCount {
+  font-size: var(--type-body-size);
+  color: var(--ink);
+}
+
+.goalCount strong {
+  font-family: var(--font-display);
+  font-size: var(--type-title-size);
+}
+
+.meter {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  height: 18px;
+}
+
+.cell,
+.cellDone {
+  border: 1.5px solid var(--ink);
+}
+
+.cellDone {
+  background: var(--ink);
+}
+
+.goalMessage {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.goalRules {
+  font-size: var(--type-small-size);
+  line-height: var(--type-small-line);
+  color: var(--ink);
+}
+
+.slots summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--target-min);
+  font-weight: 600;
+  font-size: var(--type-label-size);
+  cursor: pointer;
+}
+
+.slotList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-left: 22px;
+  font-size: var(--type-small-size);
+  line-height: var(--type-small-line);
+}
+
+.slotDone {
+  font-weight: 600;
+}
+
+.or,
+.slotStatus {
+  color: var(--ink);
+  font-weight: 400;
+}
+
+.check {
+  font-weight: 600;
+}
+
+/* Quick add */
+
+.quickAdd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.quickAdd input {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+/* Projects grouped by status */
+
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.groupSummary {
+  display: flex;
+  align-items: center;
+  min-height: var(--target-min);
+  font-weight: 600;
+  font-size: var(--type-micro-size);
+  letter-spacing: var(--type-micro-track);
+  text-transform: uppercase;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.projects {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.project {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  padding: 6px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.projectText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.projectName {
+  font-weight: 600;
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.projectName:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.projectMeta {
+  font-size: var(--type-small-size);
+  line-height: var(--type-small-line);
+  color: var(--muted);
+}
+
+.status {
+  flex: none;
+  min-height: var(--target-min);
+  min-width: 132px;
+  padding: 0 10px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  font-weight: 600;
+  font-size: var(--type-label-size);
+  color: var(--ink);
+}
+
+.status[data-status="in_progress"] {
+  background: var(--surface);
+}
+
+.status[data-status="completed"] {
+  background: var(--accent-soft);
+}
+
+.status[data-status="paused"] {
+  background: var(--inset);
+}
