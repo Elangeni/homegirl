@@ -1,0 +1,24 @@
+.mark {
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1px solid var(--rule);
+  font-weight: 600;
+  font-size: var(--type-micro-size);
+  line-height: var(--type-micro-line);
+  letter-spacing: var(--type-micro-track);
+  text-transform: uppercase;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.source {
+  background: var(--selection);
+}
+
+.inferred {
+  background: var(--amber);
+}
+
+.manual {
+  background: var(--rose);
+}

@@ -80,7 +80,7 @@ export type ImportPlan = {
   problems: string[];
 };
 
-type FormatRule = { formats: CopyFormat[]; method: AcquisitionMethod; release?: ReleaseType; collection?: string; price?: number };
+export type FormatRule = { formats: CopyFormat[]; method: AcquisitionMethod; release?: ReleaseType; collection?: string; price?: number };
 
 const FORMAT_RULES: Record<string, FormatRule> = {
   pdf: { formats: ["pdf"], method: "purchase" },
@@ -111,6 +111,21 @@ export function parseSizeRange(notes: string): string | null {
     .map((s) => s.replace(/^sizes?\s+/i, "").trim())
     .filter(Boolean);
   return segments.length ? segments.join(", ") : null;
+}
+
+/** Copy formats, method and membership a seed "format" value stands for, or null if unknown. */
+export function formatRuleFor(format: string): FormatRule | null {
+  return FORMAT_RULES[normalizeKey(format) ?? ""] ?? null;
+}
+
+/** The seed "category" as a garment category, or null when it describes something else. */
+export function seedCategory(category: string): string | null {
+  return NOT_A_CATEGORY.has(normalizeKey(category) ?? "") ? null : category || null;
+}
+
+/** "kids" when the seed row says so, else unknown. */
+export function seedAudience(category: string, name: string): "kids" | null {
+  return normalizeKey(category) === "kids" || /^kids\b/i.test(name) ? "kids" : null;
 }
 
 export function parsePatternNumber(name: string): string | null {
@@ -145,7 +160,7 @@ export function planSeedImport(text: string, fileHash: string): ImportPlan {
       plan.problems.push(`Row ${rowNumber} has no ${designerKey ? "name" : "brand"}.`);
       return;
     }
-    const rule = FORMAT_RULES[normalizeKey(record.format) ?? ""];
+    const rule = formatRuleFor(record.format);
     if (!rule) {
       plan.problems.push(`Row ${rowNumber} has a format I don't recognize: "${record.format}".`);
       return;
@@ -166,8 +181,8 @@ export function planSeedImport(text: string, fileHash: string): ImportPlan {
 
     if (!designers.has(designerKey)) designers.set(designerKey, { key: designerKey, name: brand });
 
-    const category = NOT_A_CATEGORY.has(normalizeKey(record.category) ?? "") ? null : record.category || null;
-    const audience = normalizeKey(record.category) === "kids" || /^kids\b/i.test(name) ? "kids" : null;
+    const category = seedCategory(record.category);
+    const audience = seedAudience(record.category, name);
     const isBundle = normalizeKey(record.category) === "bundles" || BUNDLE.test(name);
     const isTruncated = TRUNCATED.test(name) || /truncated/i.test(record.notes);
 

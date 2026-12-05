@@ -17,3 +17,15 @@
   line-height: var(--type-small-line);
   color: var(--muted);
 }
+
+.rowLink {
+  color: inherit;
+  text-decoration: none;
+}
+
+.rowLink:hover,
+.rowLink:focus-visible {
+  color: var(--action);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
