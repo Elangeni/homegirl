@@ -10,12 +10,26 @@
 
 .item {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
+  align-items: center;
+  gap: 14px;
   min-height: var(--target-min);
   padding: 9px 0 6px;
   border-top: 1px solid var(--rule);
+}
+
+.withMedia {
+  padding: 6px 0 3px;
+}
+
+.media {
+  flex: none;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
 .title {

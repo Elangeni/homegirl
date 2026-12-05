@@ -1,0 +1,31 @@
+.cover {
+  display: block;
+  object-fit: cover;
+  background: var(--inset);
+}
+
+.thumb {
+  width: 42px;
+  height: 56px;
+}
+
+.card {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+}
+
+.placeholder {
+  display: flex;
+  align-items: flex-end;
+  padding: 10px;
+  background: var(--selection);
+}
+
+.label {
+  font-weight: 600;
+  font-size: var(--type-micro-size);
+  line-height: var(--type-micro-line);
+  letter-spacing: var(--type-micro-track);
+  text-transform: uppercase;
+  color: var(--ink);
+}
