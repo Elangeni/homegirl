@@ -1,0 +1,23 @@
+.notice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 12px 14px;
+  font-size: var(--type-small-size);
+  line-height: var(--type-small-line);
+  color: var(--muted);
+}
+
+.title {
+  font-weight: 600;
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+  color: var(--ink);
+}
+
+.attention { background: var(--rose); }
+.attention .tag { color: var(--accent); }
+.delayed { background: var(--amber); }
+.info { background: var(--selection); }
+.info .tag { color: var(--action); }

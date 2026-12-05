@@ -9,6 +9,22 @@ A personal operating system that keeps an organized, continuously updated record
 
 ## Status
 
-Pivoting. The previous Raspberry Pi pygame ambient display (clock, weather, calendar, voice assistant) has been removed. Next milestone: **Foundation** — Next.js on Vercel, Supabase, single-user sign-in, empty shell with the app switcher, and the Pi opening the hosted app in Chromium kiosk mode.
+Milestone 1, **Foundation**, is built:
 
-Visual design will come from Figma.
+- A Next.js shell with single-user Supabase sign-in. Every page and API route requires a session.
+- An app launcher with Pattern Library, plus Sources, Review imports, Settings & account and Data export as placeholders.
+- A Postgres schema for the pattern library with deterministic unique keys and owner-only row-level security.
+- A fixture sanitizer, plus secret scanning and build checks in CI.
+- A Raspberry Pi kiosk script.
+
+To connect your accounts, follow [docs/setup.md](docs/setup.md). For the Pi, see [docs/pi-kiosk.md](docs/pi-kiosk.md).
+
+Next: **Import the seed catalog** (milestone 2).
+
+## Develop
+
+```bash
+cp .env.example .env.local
+npm install
+npm run dev
+```

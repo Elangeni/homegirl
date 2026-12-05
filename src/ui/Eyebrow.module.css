@@ -1,0 +1,13 @@
+.eyebrow {
+  font-family: var(--font-text);
+  font-weight: 600;
+  font-size: var(--type-micro-size);
+  line-height: var(--type-micro-line);
+  letter-spacing: var(--type-micro-track);
+  text-transform: uppercase;
+}
+
+.action { color: var(--action); }
+.soft { color: var(--soft); }
+.muted { color: var(--muted); }
+.inherit { color: inherit; }

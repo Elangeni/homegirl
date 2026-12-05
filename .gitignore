@@ -21,3 +21,11 @@ supabase/.temp/
 .venv/
 __pycache__/
 .pycache/
+
+# Personal strings for the fixture sanitizer — never commit
+.fixture-redactions
+# Raw, unsanitized receipts
+fixtures/raw/
+
+# Local preview config
+.claude/launch.json

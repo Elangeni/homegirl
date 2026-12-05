@@ -50,9 +50,18 @@ Eight pattern-specific tables: `patterns`, `designers`, `acquisitions`, `copies`
 - Every receipt that fails to parse becomes a sanitized fixture; fixing a layout = add fixture, make it pass.
 - Changes reach `main` through pull requests the owner approves.
 
+## Working in this repo
+
+- Next.js 16 (App Router, Cache Components, `src/proxy.ts` instead of middleware). APIs differ from older versions: read `node_modules/next/dist/docs/` before writing framework code (see AGENTS.md).
+- Layout: `src/ui/` is the presentation layer (tokens and plain components from Figma). `src/app/` is routes. `src/lib/` holds data and logic. `supabase/migrations/` holds the schema. `scripts/` holds CI and fixture tools.
+- Design source: Figma file "Homegirl" (key `HZXGAbYOOnpNDa89h0J9I3`). Colors and type live in `src/ui/tokens.css`; use the tokens, never hardcoded values.
+- Auth: `requireOwner()` in `src/lib/auth.ts` is the data access layer. Call it in every Server Action and every server read of personal data. The proxy check alone is not enough.
+- `normalizeKey()` in `src/lib/keys.ts` must stay identical to `public.normalize_key()` in SQL.
+- Checks: `npm run lint`, `npm run typecheck`, `npm test`, `npm run check:secrets`, `npm run build`.
+
 ## Build plan
 
-1. Foundation — repo, Supabase, Vercel, sign-in, empty shell with app switcher, Pi kiosk; keyed schema, fixture sanitizer, secret scanning.
+1. Foundation (built; see docs/setup.md for the account steps) — repo, Supabase, Vercel, sign-in, empty shell with app switcher, Pi kiosk; keyed schema, fixture sanitizer, secret scanning.
 2. Import the seed catalog (194-row CSV).
 3. Enrich the backfill (top 6 sewing designers first); review queue; inline editing with manual-wins.
 4. Live intake (Resend, Gmail filter, Ravelry sync, Sources page, failure alert) — the acceptance test.

@@ -1,0 +1,31 @@
+/* Figma rhythm: [rule] 3px [44px row] 3px [rule] 3px [row] … — a 51px pitch. */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  padding-top: 3px;
+  border-top: 1px solid var(--rule);
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: var(--target-min);
+  font-weight: 600;
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+  color: var(--ink);
+}
+
+.label {
+  flex: 1 1 0;
+  min-width: 0;
+}

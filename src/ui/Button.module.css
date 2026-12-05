@@ -1,0 +1,32 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--target-min);
+  padding: 0 14px;
+  border: 1px solid;
+  border-radius: 0;
+  font-family: var(--font-text);
+  font-weight: 600;
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.primary {
+  background: var(--action);
+  border-color: var(--action);
+  color: var(--white);
+}
+
+.quiet {
+  background: var(--paper);
+  border-color: var(--rule);
+  color: var(--ink);
+}
+
+.button:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
