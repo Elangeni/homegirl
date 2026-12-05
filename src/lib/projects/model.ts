@@ -99,3 +99,28 @@ export function goalKey(name: string): string {
     .replace(/^-|-$/g, "")
     .slice(0, 80);
 }
+
+/**
+ * A moment worth celebrating after a status change: a goal slot newly satisfied, or a
+ * goal newly reached. Nothing is stored; it's shown once and gone. Compares open goals
+ * before and after, so completing a second alternative of a done slot, or completing
+ * a project outside any goal, celebrates nothing.
+ */
+export type Celebration = { kind: "slot" | "goal"; goalName: string; completed: number; required: number };
+
+type GoalSnapshot = { id: string; name: string; closedAt: string | null; progress: GoalProgress };
+
+export function celebrationFor(before: GoalSnapshot[], after: GoalSnapshot[]): Celebration | null {
+  const prior = new Map(before.map((g) => [g.id, g.progress]));
+  let slot: Celebration | null = null;
+  for (const g of after) {
+    if (g.closedAt) continue;
+    const was = prior.get(g.id);
+    if (!was) continue;
+    const now = g.progress;
+    const moment = { goalName: g.name, completed: Math.min(now.completed, now.required), required: now.required };
+    if (now.reached && !was.reached) return { kind: "goal", ...moment };
+    if (now.completed > was.completed && !slot) slot = { kind: "slot", ...moment };
+  }
+  return slot;
+}

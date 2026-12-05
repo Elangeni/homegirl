@@ -2,6 +2,7 @@
 
 import { useId, useOptimistic, useTransition } from "react";
 import { STATUSES, type ProjectStatus } from "@/lib/projects/model";
+import { celebrate } from "@/ui/Celebration";
 import { changeStatus } from "./actions";
 import styles from "./page.module.css";
 
@@ -25,7 +26,8 @@ export function StatusSelect({ projectId, status, name }: { projectId: string; s
           const next = e.target.value as ProjectStatus;
           start(async () => {
             setShown(next);
-            await changeStatus(projectId, next);
+            const result = await changeStatus(projectId, next);
+            if (result.status === "saved" && result.celebrate) celebrate(result.celebrate);
           });
         }}
       >

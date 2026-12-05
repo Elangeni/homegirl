@@ -8,6 +8,7 @@ import { Eyebrow } from "@/ui/Eyebrow";
 import { Notice } from "@/ui/Notice";
 import { PageContent } from "@/ui/PageContent";
 import { PageHeader } from "@/ui/PageHeader";
+import { Celebrations } from "@/ui/Celebration";
 import { SystemBar } from "@/ui/SystemBar";
 import { CloseGoal } from "./CloseGoal";
 import { QuickAdd } from "./QuickAdd";
@@ -164,6 +165,7 @@ export default function ProjectStudioPage() {
   return (
     <>
       <SystemBar />
+      <Celebrations />
       <PageContent className={styles.page}>
         <PageHeader eyebrow="Project Studio" title="What you’re making." />
         <Suspense fallback={<p className={styles.muted}>Loading…</p>}>

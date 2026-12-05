@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { readProject } from "@/lib/projects/server";
 import { PageContent } from "@/ui/PageContent";
 import { PageHeader } from "@/ui/PageHeader";
+import { Celebrations } from "@/ui/Celebration";
 import { SystemBar } from "@/ui/SystemBar";
 import { ProjectForm } from "./ProjectForm";
 import styles from "./project.module.css";
@@ -50,6 +51,7 @@ export default function ProjectPage(props: PageProps<"/projects/[id]">) {
   return (
     <>
       <SystemBar />
+      <Celebrations />
       <PageContent>
         <Link href="/projects" className={styles.back}>
           ← All projects
