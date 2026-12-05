@@ -7,7 +7,7 @@ The source of truth is the living spec: **Homegirl V1 Spec: Shell and Pattern Li
 
 A personal operating system that keeps an organized, continuously updated record of the things the owner owns, makes, plans and manages, with minimal intervention. It should work for its owner, not create more work.
 
-**V1 = the Homegirl shell + one app, Pattern Library** (sewing, knitting, crochet patterns).
+**V1 = the Homegirl shell + Pattern Library** (sewing, knitting, crochet patterns) **+ Project Studio** (a light list of craft projects and shopping goals; added in the December 2026 sprint).
 
 Acceptance criterion: the owner buys a pattern, and by the next day it is in the library with its cover image (or line drawing) and whatever metadata exists — with no forwarding, uploading, approving, or re-logging-in after one-time setup.
 
@@ -18,6 +18,8 @@ Acceptance criterion: the owner buys a pattern, and by the next day it is in the
 - Record where every value came from. **Manual corrections always win** over later automated runs; clearing a field by hand is a manual value too.
 - Uncertain results go to a passive review queue — no notifications, no badge pressure beyond a quiet count.
 - Pattern Library organizes resources; it **never tracks progress**. No counters, timers, progress %, checklists, schedules, journals, streaks or productivity metrics.
+- Project Studio tracks only a project's status (Planned, In progress, Paused, Completed). The one aggregate it shows is a shopping goal's slot count. No row or stitch counters, timers, per-project percentages, deadlines, journals, daily logs, streaks or achievements.
+- Garment illustrations in `public/garments/` are presentation-only fallbacks. Never store them as covers or drawings, and never present them as a picture of a specific pattern.
 - All data is exportable (CSV + JSON of every table, zip of images).
 - Build only for the domain in hand. No universal record abstraction until a second domain needs one.
 - Every write is keyed and idempotent: deterministic keys + unique constraints + upserts. Reprocessing changes nothing. The model proposes matches; constraints decide what exists.
@@ -26,7 +28,7 @@ Acceptance criterion: the owner buys a pattern, and by the next day it is in the
 
 ## Out of scope for V1
 
-Project Studio, Purchases & Deliveries, personality/face system, voice, fabric/yarn/notions inventory, mobile apps, custom domain, device-specific layouts, paper-pattern storage locations, copies of pattern PDFs. Do not build these.
+Purchases & Deliveries, personality/face system, voice, fabric/yarn/notions inventory (shopping goals count slots, not stash), mobile apps, custom domain, device-specific layouts, paper-pattern storage locations, copies of pattern PDFs. Do not build these.
 
 ## Stack (defaults; swap only for a simpler fit)
 
@@ -40,7 +42,7 @@ The Pi, phone and laptop are independent clients; the Pi only runs Chromium in k
 
 ## Data model
 
-Eight pattern-specific tables: `patterns`, `designers`, `acquisitions`, `copies`, `resources`, `sources`, `assets`, `field_values` (+ `jobs`, `review_items`). Craft is a first-class field. Format, acquisition method, collection/membership and seller are separate fields. See the spec for fields, deterministic keys and release-type handling.
+Eight pattern-specific tables: `patterns`, `designers`, `acquisitions`, `copies`, `resources`, `sources`, `assets`, `field_values` (+ `jobs`, `review_items`, `enrichment_runs`, `preferences`). Project Studio has `projects`, `shopping_goals`, `goal_slots` and `goal_slot_projects`: a goal's slots are its fixed baseline, and a slot earns one credit when any of its projects is completed. New tables must be added to `EXPORT_TABLES` in `src/lib/export/tables.ts` (a test enforces this). Craft is a first-class field. Format, acquisition method, collection/membership and seller are separate fields. See the spec for fields, deterministic keys and release-type handling.
 
 ## Engineering rules
 
@@ -66,4 +68,7 @@ Eight pattern-specific tables: `patterns`, `designers`, `acquisitions`, `copies`
 3. Enrich the backfill (top 6 sewing designers first); review queue; inline editing with manual-wins.
 4. Live intake (Resend, Gmail filter, Ravelry sync, Sources page, failure alert) — the acceptance test.
 5. Historical import (Takeout + full Ravelry sync).
-6. Browsing (grid/list, cover/drawing toggle, favorites, sorting), styled from Figma.
+6. Browsing (grid/list, cover/drawing toggle, favorites, sorting), styled from Figma. (Built in the December 2026 sprint, with garment fallbacks, the new palette, the clock launcher and data export.)
+7. Project Studio — projects by status, and shopping goals with a fixed baseline. (Built in the December 2026 sprint.)
+
+Future roadmap, not now: Purchases & Deliveries; personality, face and voice. See `docs/implementation-log.md` for what landed and what's blocked.

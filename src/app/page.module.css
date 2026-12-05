@@ -22,3 +22,13 @@
     gap: 12px;
   }
 }
+
+@media (max-height: 640px) and (orientation: landscape) {
+  .page {
+    gap: 14px;
+  }
+
+  .hero {
+    padding: 14px 24px;
+  }
+}

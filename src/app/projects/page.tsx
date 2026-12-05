@@ -9,6 +9,7 @@ import { Notice } from "@/ui/Notice";
 import { PageContent } from "@/ui/PageContent";
 import { PageHeader } from "@/ui/PageHeader";
 import { SystemBar } from "@/ui/SystemBar";
+import { CloseGoal } from "./CloseGoal";
 import { QuickAdd } from "./QuickAdd";
 import { StatusSelect } from "./StatusSelect";
 import styles from "./page.module.css";
@@ -68,6 +69,7 @@ function GoalPanel({ goal }: { goal: Goal }) {
             );
           })}
         </ol>
+        <CloseGoal goalId={goal.id} name={goal.name} />
       </details>
     </section>
   );

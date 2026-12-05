@@ -18,7 +18,7 @@ One-time steps that need your accounts. Everything else is built by agents.
 4. **Authentication → Users → Add user:** create yourself with email and a password of at least 12 characters. Tick "Auto confirm user".
 5. **Authentication → URL Configuration:** set Site URL to your Vercel address and add `https://<your-vercel-address>/auth/confirm` to the redirect URLs.
 6. **Authentication → Emails → Reset password:** paste the body of [`supabase/templates/recovery.html`](../supabase/templates/recovery.html).
-7. **Project Settings → API keys:** copy the project URL and the **publishable** key. Never use the secret key in the app.
+7. **Project Settings → API keys:** copy the project URL and the **publishable** key. The app itself only ever uses the publishable key. The **secret** key goes only into Vercel's server-side environment for the nightly enrichment job (section 3), never into the browser or the repository.
 
 ## 2. Local development
 
@@ -30,6 +30,22 @@ npm run dev
 
 Open <http://localhost:3000>. You land on the sign-in screen. Every page needs a session, and signed out, nothing loads.
 
+### Against a local database (optional)
+
+Docker is needed. This runs Postgres, auth, storage and the REST API locally, with nothing from production:
+
+```bash
+supabase start -x studio,imgproxy,vector,logflare,edge-runtime,supavisor,realtime,mailpit
+supabase status   # copy the API URL, publishable key and secret key into .env.local
+node --env-file=.env.local scripts/local-dev-seed.ts path/to/seed.csv
+```
+
+The seed script refuses to run against anything but localhost. It creates a local owner, `owner@example.com` with the password `local-dev-only-password`, and imports the CSV through the same code as the Sources upload. The database tests for Project Studio run only against this local stack:
+
+```bash
+HOMEGIRL_DB_TESTS=1 node --env-file=.env.local node_modules/.bin/vitest run src/lib/projects
+```
+
 Checks that CI also runs:
 
 ```bash
@@ -40,9 +56,45 @@ npm run lint && npm run typecheck && npm test && npm run check:secrets && npm ru
 
 1. Import the GitHub repository in Vercel. The framework preset is detected as Next.js.
 2. Add the environment variables from `.env.example`. Set `NEXT_PUBLIC_SITE_URL` to the Vercel address.
-3. Every merge to `main` deploys. Pull requests get preview deployments.
+3. For nightly image enrichment, also add (Production only, not exposed to the browser):
+   - `SUPABASE_SECRET_KEY`: Supabase → Project Settings → API keys → Secret key.
+   - `CRON_SECRET`: any random string of at least 16 characters, for example from `openssl rand -hex 24`.
 
-## 4. Devices
+   `vercel.json` schedules `/api/cron/enrich` daily at 10:00 UTC. Without these two variables the job refuses to run, and enrichment only happens when you press **Look up details** on Sources.
+4. Every merge to `main` deploys. Pull requests get preview deployments.
+
+## 4. After pulling new migrations
+
+New tables arrive as migrations in `supabase/migrations/`. Apply them before (or right after) deploying the code that uses them:
+
+```bash
+supabase db push
+```
+
+This is additive: it creates the enrichment run log, browsing preferences and Project Studio tables, and changes no existing rows.
+
+## 5. First image backfill
+
+The library's images come from enrichment, which looks patterns up on the designers' own sites. It is polite (one request at a time per site, honest user agent, robots.txt respected) and resumable: a pattern that's been looked up isn't fetched again until its retry time.
+
+Any of these works:
+
+- **Sources → Look up details:** runs one batch in the browser session. Press it again to continue.
+- **Nightly job:** once the Vercel variables above are set, a batch runs every night. Sources shows the last successful run and any sites that blocked it.
+- **From your laptop**, for a big first pass:
+
+  ```bash
+  SUPABASE_URL=https://<project-ref>.supabase.co SUPABASE_SECRET_KEY=<secret key> \
+    node scripts/enrich-backfill.ts --limit 40 --per-designer 4
+  ```
+
+  Start with a small `--limit` sample, check the covers on the library page, then raise it. Flags: `--limit` (patterns in total), `--batch` (patterns per run) and `--per-designer` (cap per designer, for sampling).
+
+## 6. Project Studio shopping goal
+
+The shopping goal's slots name people, so they stay out of this public repository. To set the goal up, open **Project Studio → Set up a shopping goal**. Paste one slot per line, with alternatives joined by ` OR `. Optionally add a craft in parentheses and a status in brackets, for example `Socks (knitting)` or `Tote (leatherwork) [completed]`. Setting up the same goal twice changes nothing.
+
+## 7. Devices
 
 - **Laptop and phone:** open the Vercel address and sign in once.
 - **Raspberry Pi:** see [pi-kiosk.md](pi-kiosk.md).

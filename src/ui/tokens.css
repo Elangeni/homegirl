@@ -56,3 +56,11 @@
     --page-pad-y: 25px;
   }
 }
+
+/* Short landscape screens (the Pi's 800×480 and 1024×600 displays). */
+@media (max-height: 640px) and (orientation: landscape) {
+  :root {
+    --system-bar-height: 56px;
+    --page-pad-y: 20px;
+  }
+}

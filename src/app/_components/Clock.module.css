@@ -12,7 +12,8 @@
   gap: 0.18em;
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: clamp(64px, 14vh, 140px);
+  /* Bounded by height (Pi) and by width (phones), so it never overflows the panel. */
+  font-size: clamp(48px, min(14vh, 21vw), 140px);
   line-height: 1;
   letter-spacing: -0.05em;
   font-variant-numeric: tabular-nums;

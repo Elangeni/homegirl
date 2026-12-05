@@ -142,6 +142,25 @@
   font-weight: 600;
 }
 
+.closeGoal {
+  min-height: var(--target-min);
+  margin-top: 8px;
+  padding: 0;
+  background: none;
+  border: 0;
+  font: inherit;
+  font-size: var(--type-small-size);
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.closeGoal:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
 /* Quick add */
 
 .quickAdd {
@@ -206,6 +225,9 @@
 }
 
 .projectName {
+  /* A taller hit area for touch, without changing the row's layout. */
+  padding: 12px 0;
+  margin: -12px 0;
   font-weight: 600;
   font-size: var(--type-body-size);
   line-height: var(--type-body-line);
