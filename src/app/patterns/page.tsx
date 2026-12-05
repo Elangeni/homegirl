@@ -282,7 +282,7 @@ async function Library({ searchParams }: { searchParams: PageProps<"/patterns">[
 export default function PatternLibraryPage(props: PageProps<"/patterns">) {
   return (
     <>
-      <SystemBar current="patterns" />
+      <SystemBar />
       <PageContent className={styles.page}>
         <h1 className="visually-hidden">Pattern Library</h1>
         <Suspense fallback={<p className={styles.count}>Loading…</p>}>

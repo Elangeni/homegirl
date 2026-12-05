@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Sign in" };
 export default function SignInPage() {
   return (
     <>
-      <SystemBar signedOut />
+      <SystemBar />
       <PageContent className={styles.page}>
         <div className={styles.layout}>
           <Masthead

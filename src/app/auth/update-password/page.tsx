@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "New password" };
 export default function UpdatePasswordPage() {
   return (
     <>
-      <SystemBar signedOut />
+      <SystemBar />
       <PageContent className={styles.page}>
         <section className={styles.credentials} aria-labelledby="password-title">
           <h1 id="password-title" className={styles.title}>

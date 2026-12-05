@@ -163,7 +163,7 @@ async function Studio() {
 export default function ProjectStudioPage() {
   return (
     <>
-      <SystemBar current="projects" />
+      <SystemBar />
       <PageContent className={styles.page}>
         <PageHeader eyebrow="Project Studio" title="What you’re making." />
         <Suspense fallback={<p className={styles.muted}>Loading…</p>}>

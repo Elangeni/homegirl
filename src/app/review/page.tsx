@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { listMissingCovers, listOpenReviewItems } from "@/lib/review/queue";
 import { Eyebrow } from "@/ui/Eyebrow";
+import { BackLink } from "@/ui/BackLink";
 import { PageContent } from "@/ui/PageContent";
 import { PageHeader } from "@/ui/PageHeader";
 import { RecordList } from "@/ui/RecordList";
@@ -56,7 +57,8 @@ export default function ReviewPage() {
     <>
       <SystemBar />
       <PageContent>
-        <PageHeader eyebrow="System" title="Review imports." />
+        <BackLink href="/settings">Settings</BackLink>
+        <PageHeader eyebrow="Settings" title="Review imports." />
         <div className={styles.body}>
           <section className={styles.section} aria-labelledby="queue-heading">
             <Eyebrow as="h2" tone="action">

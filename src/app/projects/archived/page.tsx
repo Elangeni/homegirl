@@ -32,7 +32,7 @@ async function Archived() {
 export default function ArchivedPage() {
   return (
     <>
-      <SystemBar current="projects" />
+      <SystemBar />
       <PageContent className={styles.page}>
         <Link href="/projects" className={styles.link}>
           ← All projects
