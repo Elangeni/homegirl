@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
-import { Eyebrow } from "@/ui/Eyebrow";
 import { LauncherLink } from "@/ui/LauncherLink";
 import { Notice } from "@/ui/Notice";
 import { PageContent } from "@/ui/PageContent";
+import { PageHeader } from "@/ui/PageHeader";
 import { SystemBar } from "@/ui/SystemBar";
 import styles from "./Placeholder.module.css";
 
@@ -20,10 +20,7 @@ export function Placeholder({ context, eyebrow, title, arrives, children }: Plac
     <>
       <SystemBar context={context} end={<LauncherLink />} />
       <PageContent>
-        <header className={styles.header}>
-          <Eyebrow tone="action">{eyebrow}</Eyebrow>
-          <h1 className={styles.title}>{title}</h1>
-        </header>
+        <PageHeader eyebrow={eyebrow} title={title} />
         <div className={styles.body}>
           <Notice tag="Not built yet" title="Nothing here yet">
             {arrives}

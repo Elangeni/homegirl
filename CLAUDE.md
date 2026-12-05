@@ -62,7 +62,7 @@ Eight pattern-specific tables: `patterns`, `designers`, `acquisitions`, `copies`
 ## Build plan
 
 1. Foundation (built; see docs/setup.md for the account steps) — repo, Supabase, Vercel, sign-in, empty shell with app switcher, Pi kiosk; keyed schema, fixture sanitizer, secret scanning.
-2. Import the seed catalog (194-row CSV).
+2. Import the seed catalog (built; upload on Sources) — 194-row CSV.
 3. Enrich the backfill (top 6 sewing designers first); review queue; inline editing with manual-wins.
 4. Live intake (Resend, Gmail filter, Ravelry sync, Sources page, failure alert) — the acceptance test.
 5. Historical import (Takeout + full Ravelry sync).

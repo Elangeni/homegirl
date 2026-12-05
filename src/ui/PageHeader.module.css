@@ -1,0 +1,21 @@
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--type-display-size);
+  line-height: var(--type-display-line);
+  letter-spacing: var(--type-display-track);
+}
+
+@media (max-width: 720px) {
+  .title {
+    font-size: var(--type-mobile-size);
+    line-height: var(--type-mobile-line);
+    letter-spacing: var(--type-mobile-track);
+  }
+}
