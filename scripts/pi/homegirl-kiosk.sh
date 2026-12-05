@@ -20,12 +20,25 @@ if [ -f "$PREFS" ]; then
   sed -i 's/"exited_cleanly":false/"exited_cleanly":true/; s/"exit_type":"Crashed"/"exit_type":"Normal"/' "$PREFS"
 fi
 
+# On a Wayland desktop (Wayfire, labwc) Chromium must run as a native Wayland app,
+# or kiosk mode opens a small window that can sit off screen.
+PLATFORM_FLAGS=()
+if [ -n "${WAYLAND_DISPLAY:-}" ]; then
+  PLATFORM_FLAGS=(--ozone-platform=wayland)
+fi
+
 # A normal (non-incognito) profile keeps the sign-in session between reboots.
+# --password-store=basic: the Pi auto-logs in, so the desktop keyring is never unlocked;
+# without this flag Chromium stops at a "unlock keyring" password prompt on every boot.
 exec "$BROWSER" \
   --kiosk \
+  --start-maximized \
+  --no-first-run \
+  "${PLATFORM_FLAGS[@]}" \
   --noerrdialogs \
   --disable-infobars \
   --disable-session-crashed-bubble \
+  --password-store=basic \
   --check-for-update-interval=31536000 \
   --overscroll-history-navigation=0 \
   "$URL"
