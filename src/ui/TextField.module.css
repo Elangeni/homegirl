@@ -1,0 +1,37 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.label {
+  font-weight: 600;
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+  color: var(--ink);
+}
+
+.input {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  background: var(--white);
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+  color: var(--ink);
+}
+
+.input::placeholder {
+  color: var(--muted);
+}
+
+/* Focused field: 2px cobalt border, as in the design. Padding absorbs the extra pixel. */
+.input:focus,
+.input:focus-visible {
+  outline: none;
+  border: 2px solid var(--action);
+  padding: 9px 11px;
+}

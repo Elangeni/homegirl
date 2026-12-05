@@ -1,0 +1,36 @@
+.index {
+  display: flex;
+  align-items: flex-start;
+  gap: 54px;
+  width: 100%;
+}
+
+.applications,
+.system {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.applications {
+  gap: 12px;
+}
+
+.system {
+  gap: 3px;
+  max-width: 400px;
+}
+
+@media (max-width: 720px) {
+  .index {
+    flex-direction: column;
+    gap: 30px;
+  }
+  .applications,
+  .system {
+    flex: none;
+    width: 100%;
+    max-width: none;
+  }
+}

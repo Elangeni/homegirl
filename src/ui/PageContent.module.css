@@ -1,0 +1,6 @@
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 38px;
+  padding: var(--page-pad-y) var(--page-pad-x);
+}

@@ -1,0 +1,57 @@
+/*
+ * Homegirl design tokens, from the Figma "Homegirl · Design system" frame.
+ * Paper and ink do the everyday work. Cobalt (action) is for action;
+ * fuchsia (accent) and goldenrod (signal) mark moments worth a closer look.
+ *
+ * Figma letter-spacing values are percentages of font size; they're converted to em here.
+ */
+:root {
+  /* Core palette */
+  --paper: #f5f3ed;
+  --ink: #20211f;
+  --action: #233dc9;
+  --accent: #a72a59;
+  --signal: #eac84c;
+  --inverse: #181c1b;
+  --white: #ffffff;
+
+  /* Supporting */
+  --muted: #575a52;
+  --rule: #cecfc4;
+  --soft: #b8bdb1;
+  --inset: #eceae1;
+  --selection: #e6e9fd;
+  --rose: #f3e2e8;
+  --amber: #f5edcd;
+
+  /* Families (set by next/font in the root layout) */
+  --font-display: var(--font-space-grotesk), "Space Grotesk", system-ui, sans-serif;
+  --font-text: var(--font-inter), "Inter", system-ui, sans-serif;
+
+  /* Type scale: size / line-height / tracking */
+  --type-hero-size: 88px;     --type-hero-line: 84px;    --type-hero-track: -0.07em;
+  --type-mobile-size: 43px;   --type-mobile-line: 44px;  --type-mobile-track: -0.06em;
+  --type-display-size: 64px;  --type-display-line: 64px; --type-display-track: -0.06em;
+  --type-section-size: 30px;  --type-section-line: 33px; --type-section-track: -0.04em;
+  --type-brand-size: 27px;    --type-brand-line: 28px;   --type-brand-track: -0.06em;
+  --type-title-size: 22px;    --type-title-line: 26px;   --type-title-track: -0.03em;
+  --type-tile-size: 16px;     --type-tile-line: 21px;    --type-tile-track: -0.02em;
+  --type-body-size: 15px;     --type-body-line: 23px;
+  --type-label-size: 13px;    --type-label-line: 18px;
+  --type-small-size: 13px;    --type-small-line: 19px;
+  --type-micro-size: 11px;    --type-micro-line: 15px;   --type-micro-track: 0.09em;
+
+  /* Layout */
+  --system-bar-height: 68px;
+  --page-pad-x: 72px;
+  --page-pad-y: 48px;
+  --target-min: 44px;
+  --focus-ring: 2px solid var(--action);
+}
+
+@media (max-width: 720px) {
+  :root {
+    --page-pad-x: 18px;
+    --page-pad-y: 25px;
+  }
+}
