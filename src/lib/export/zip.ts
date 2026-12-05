@@ -113,7 +113,7 @@ export class ZipWriter {
 }
 
 /** Builds a whole zip in memory. */
-export function zipFiles(files: { name: string; data: Uint8Array }[], now?: Date): Uint8Array {
+export function zipFiles(files: { name: string; data: Uint8Array }[], now?: Date): Uint8Array<ArrayBuffer> {
   const zip = new ZipWriter(now);
   const parts = files.map((f) => zip.add(f.name, f.data));
   parts.push(zip.finish());
