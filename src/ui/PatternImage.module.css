@@ -15,8 +15,9 @@
   width: 100%;
 }
 
+/* Quieter than real images, so the library's own photos stay the focus. */
 .fallback {
-  background: var(--surface);
+  background: var(--inset);
 }
 
 .photo {

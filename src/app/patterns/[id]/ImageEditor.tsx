@@ -3,7 +3,7 @@
 import { useActionState, useId, useState } from "react";
 import type { ImageRole } from "@/lib/library/edit";
 import { Button } from "@/ui/Button";
-import { Cover } from "@/ui/Cover";
+import { PatternImage } from "@/ui/PatternImage";
 import { OriginMark, type OriginKind } from "@/ui/OriginMark";
 import { savePatternImage, type EditState } from "./actions";
 import styles from "./detail.module.css";
@@ -14,12 +14,14 @@ type Props = {
   imageId: string | null;
   origin: OriginKind | null;
   name: string;
+  /** Category illustration shown when there's no image; never stored. */
+  fallbackSrc: string;
 };
 
 const LABEL: Record<ImageRole, string> = { cover: "Cover", line_drawing: "Line drawing" };
 
 /** A cover or line drawing, replaceable by uploading a file or pasting an image link. */
-export function ImageEditor({ patternId, role, imageId, origin, name }: Props) {
+export function ImageEditor({ patternId, role, imageId, origin, name, fallbackSrc }: Props) {
   const [state, action, pending] = useActionState<EditState, FormData>(savePatternImage.bind(null, patternId, role), {
     status: "idle",
   });
@@ -32,7 +34,15 @@ export function ImageEditor({ patternId, role, imageId, origin, name }: Props) {
   return (
     <figure className={styles.image}>
       {imageId || role === "cover" ? (
-        <Cover src={imageId ? `/images/${imageId}` : null} name={role === "cover" ? name : `${name} (line drawing)`} size="card" />
+        <PatternImage
+          images={imageId ? [{ src: `/images/${imageId}`, alt: `${label} of ${name}` }] : []}
+          fallbacks={[
+            { src: fallbackSrc, alt: "Generic illustration of the category, not this pattern" },
+            { src: "/garments/generic.svg", alt: "Generic clothing illustration, not this pattern" },
+          ]}
+          size="card"
+          labelFallback
+        />
       ) : null}
       <figcaption className={styles.imageHead}>
         <span>{label}</span>

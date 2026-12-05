@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { fieldsFor } from "@/lib/library/fields";
+import { garmentArtFor } from "@/lib/library/garment-art";
 import { getPattern, listEditChoices, type PatternDetail } from "@/lib/library/pattern";
 import { Eyebrow } from "@/ui/Eyebrow";
 import { PageContent } from "@/ui/PageContent";
@@ -117,13 +118,21 @@ async function Detail({ params }: { params: PageProps<"/patterns/[id]">["params"
       ) : null}
       <div className={styles.layout}>
         <div className={styles.images}>
-          <ImageEditor patternId={pattern.id} role="cover" imageId={pattern.coverId} origin={pattern.origins.cover ?? null} name={name} />
+          <ImageEditor
+            patternId={pattern.id}
+            role="cover"
+            imageId={pattern.coverId}
+            origin={pattern.origins.cover ?? null}
+            name={name}
+            fallbackSrc={garmentArtFor(pattern.values.category).src}
+          />
           <ImageEditor
             patternId={pattern.id}
             role="line_drawing"
             imageId={pattern.lineDrawingId}
             origin={pattern.origins.line_drawing ?? null}
             name={name}
+            fallbackSrc={garmentArtFor(pattern.values.category).src}
           />
         </div>
         <div className={styles.main}>

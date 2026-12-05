@@ -1,4 +1,5 @@
 import "server-only";
+import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "./supabase/server";
 
@@ -10,6 +11,8 @@ export type Owner = { id: string; email: string | null };
  * addition to the proxy check and row-level security in the database.
  */
 export async function requireOwner(): Promise<Owner> {
+  // Personal data is always read at request time; the auth client reads the clock.
+  await io();
   const supabase = await createSupabaseServerClient();
   if (!supabase) redirect("/sign-in");
 
