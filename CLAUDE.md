@@ -1,0 +1,60 @@
+# Homegirl — agent guide
+
+The source of truth is the living spec: **Homegirl V1 Spec: Shell and Pattern Library**
+(https://claude.ai/artifact/WFuRrDAyUhMca87pqL2Rwf). Read it before building. If this file and the spec disagree, the spec wins.
+
+## What Homegirl is
+
+A personal operating system that keeps an organized, continuously updated record of the things the owner owns, makes, plans and manages, with minimal intervention. It should work for its owner, not create more work.
+
+**V1 = the Homegirl shell + one app, Pattern Library** (sewing, knitting, crochet patterns).
+
+Acceptance criterion: the owner buys a pattern, and by the next day it is in the library with its cover image (or line drawing) and whatever metadata exists — with no forwarding, uploading, approving, or re-logging-in after one-time setup.
+
+## Principles (non-negotiable)
+
+- Automate collection, enrichment, categorization and linking; ask only when automation can't resolve something.
+- **Never fabricate.** A missing value stays blank. Descriptions are never written by a model. Placeholders are plain (name only), never stock or generated images.
+- Record where every value came from. **Manual corrections always win** over later automated runs; clearing a field by hand is a manual value too.
+- Uncertain results go to a passive review queue — no notifications, no badge pressure beyond a quiet count.
+- Pattern Library organizes resources; it **never tracks progress**. No counters, timers, progress %, checklists, schedules, journals, streaks or productivity metrics.
+- All data is exportable (CSV + JSON of every table, zip of images).
+- Build only for the domain in hand. No universal record abstraction until a second domain needs one.
+- Every write is keyed and idempotent: deterministic keys + unique constraints + upserts. Reprocessing changes nothing. The model proposes matches; constraints decide what exists.
+- Deterministic first, model last: known-sender parsers, key-based matching and rule-based classification before any Claude Haiku fallback. Fallback results are stored against their source so they are never paid for twice.
+- Keep no copies of pattern files — link to where they live.
+
+## Out of scope for V1
+
+Project Studio, Purchases & Deliveries, personality/face system, voice, fabric/yarn/notions inventory, mobile apps, custom domain, device-specific layouts, paper-pattern storage locations, copies of pattern PDFs. Do not build these.
+
+## Stack (defaults; swap only for a simpler fit)
+
+- Supabase — Postgres, storage, auth (single user), scheduled jobs (pg_cron + Edge Functions, one queue item per call)
+- Next.js on Vercel, deployed from GitHub
+- Resend inbound address ← Gmail filter; signed (Svix) webhook → Supabase function
+- Ravelry API with a personal key (daily library sync)
+- Claude Haiku with structured output, fallback only
+
+The Pi, phone and laptop are independent clients; the Pi only runs Chromium in kiosk mode pointed at the hosted app.
+
+## Data model
+
+Eight pattern-specific tables: `patterns`, `designers`, `acquisitions`, `copies`, `resources`, `sources`, `assets`, `field_values` (+ `jobs`, `review_items`). Craft is a first-class field. Format, acquisition method, collection/membership and seller are separate fields. See the spec for fields, deterministic keys and release-type handling.
+
+## Engineering rules
+
+- Presentation is kept apart from data and logic, built on design tokens and plain components, so the Figma visual direction can land without touching the pipeline.
+- Every page, API route and stored image requires a signed-in session; row-level security limits every table to the owner. Background jobs use the narrowest role they need.
+- **Never commit** original receipts, private download links, personal details or credentials. Failed receipts become test fixtures only after sanitizing (names, addresses, emails, order numbers, download links, tracking tokens → placeholders). CI secret-scanning blocks emails, tokens and signed URLs.
+- Every receipt that fails to parse becomes a sanitized fixture; fixing a layout = add fixture, make it pass.
+- Changes reach `main` through pull requests the owner approves.
+
+## Build plan
+
+1. Foundation — repo, Supabase, Vercel, sign-in, empty shell with app switcher, Pi kiosk; keyed schema, fixture sanitizer, secret scanning.
+2. Import the seed catalog (194-row CSV).
+3. Enrich the backfill (top 6 sewing designers first); review queue; inline editing with manual-wins.
+4. Live intake (Resend, Gmail filter, Ravelry sync, Sources page, failure alert) — the acceptance test.
+5. Historical import (Takeout + full Ravelry sync).
+6. Browsing (grid/list, cover/drawing toggle, favorites, sorting), styled from Figma.

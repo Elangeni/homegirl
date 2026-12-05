@@ -1,9 +1,23 @@
-.venv/
-.pycache/
-__pycache__/
-*.py[cod]
 .DS_Store
-.venv/
+
+# Secrets — never commit
 .env
+.env*.local
 google_calendar_token.json
-greeting_cache.mp3
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Vercel / Supabase local state
+.vercel/
+supabase/.branches/
+supabase/.temp/
+
+# Legacy Python
+.venv/
+__pycache__/
+.pycache/
