@@ -8,6 +8,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   env: { NEXT_PUBLIC_DEPLOYMENT_ID: deploymentId },
+  // Cover uploads go through a Server Action. Vercel caps request bodies at 4.5 MB.
+  experimental: { serverActions: { bodySizeLimit: "4mb" } },
 };
 
 export default nextConfig;

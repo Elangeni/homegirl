@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { listLibrary, searchLibrary, type LibraryEntry } from "@/lib/library/patterns";
 import { Button } from "@/ui/Button";
@@ -54,7 +55,11 @@ async function Library({ searchParams }: { searchParams: PageProps<"/patterns">[
       </p>
       <RecordList label="Patterns" items={shown.map((e) => ({
           key: e.id,
-          title: e.name,
+          title: (
+            <Link href={`/patterns/${e.id}`} className={styles.rowLink}>
+              {e.name}
+            </Link>
+          ),
           meta: meta(e),
           media: <Cover src={e.coverId ? `/images/${e.coverId}` : null} name={e.name} />,
         }))} />

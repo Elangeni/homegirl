@@ -4,7 +4,9 @@
  * - Manual values are never touched. Values from other sources aren't overwritten either;
  *   a different size range goes to review, a different category is left alone.
  * - A near match becomes a review item; nothing is filled until the owner confirms it.
- * - Images are copied into private storage once per pattern and role, keyed by content hash.
+ * - Images are copied into private storage once per pattern and role, keyed by content hash,
+ *   unless the owner chose or removed that image by hand.
+ * - A suggestion the owner already dismissed counts as a miss, so it isn't looked up forever.
  */
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -14,8 +16,8 @@ import { normalizeUrl } from "./text";
 import type { LookupResult, ProductDetails } from "./types";
 
 export const BUCKET = "pattern-images";
-const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
-const IMAGE_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" };
+export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+export const IMAGE_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" };
 
 export type EnrichablePattern = {
   id: string;
@@ -82,7 +84,9 @@ async function storeImage(
   role: "cover" | "line_drawing",
   url: string,
   sourceId: string,
+  fvs: Map<string, FieldValue>,
 ): Promise<boolean> {
+  if (fvs.get(role)?.origin === "manual") return false;
   const existing = await supabase.from("assets").select("id").eq("pattern_id", patternId).eq("role", role).limit(1);
   fail("read images", existing.error);
   if (existing.data?.length) return false; // one image per role; a better one is a manual choice
@@ -138,7 +142,7 @@ export async function applyLookup(
     return { ...outcome, detail: result.detail };
   }
   if (result.kind === "candidate") {
-    outcome.reviewItems += await addReview(
+    const added = await addReview(
       supabase,
       ownerId,
       pattern.id,
@@ -147,7 +151,9 @@ export async function applyLookup(
       `Possible match on the designer's site: “${result.title}”. Confirm it to fill in the details.`,
       null,
     );
-    return outcome;
+    // Already asked and dismissed: treat it as a miss so retries run out.
+    if (!added) await recordAttempt(supabase, ownerId, pattern, fvs.get("product_url"));
+    return { ...outcome, reviewItems: added };
   }
 
   const product: ProductDetails = result.product;
@@ -230,9 +236,9 @@ export async function applyLookup(
     outcome.fieldsFilled = Object.keys(changes).length;
   }
 
-  if (product.coverUrl) outcome.cover = await storeImage(supabase, fetcher, ownerId, pattern.id, "cover", product.coverUrl, sourceId);
+  if (product.coverUrl) outcome.cover = await storeImage(supabase, fetcher, ownerId, pattern.id, "cover", product.coverUrl, sourceId, fvs);
   if (product.lineDrawingUrl) {
-    outcome.lineDrawing = await storeImage(supabase, fetcher, ownerId, pattern.id, "line_drawing", product.lineDrawingUrl, sourceId);
+    outcome.lineDrawing = await storeImage(supabase, fetcher, ownerId, pattern.id, "line_drawing", product.lineDrawingUrl, sourceId, fvs);
   }
   return outcome;
 }
