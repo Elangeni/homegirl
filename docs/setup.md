@@ -99,7 +99,7 @@ The shopping goal's slots name people, so they stay out of this public repositor
 Receipts reach Homegirl by a Gmail filter that forwards them to a Resend receiving address. Resend calls a signed webhook, and the app reads the email, files the patterns and keeps the receipt privately. The nightly run catches anything the webhook missed.
 
 1. **Resend account.** Sign up at [resend.com](https://resend.com) and stay on the free plan. Under **Receiving**, note your receiving address. Use an address on Resend's managed domain; a custom domain is out of scope for V1. Check that receiving is included in the plan you're on before relying on it.
-2. **API key.** Go to **Resend → API Keys** and create a key. Put it in Vercel as `RESEND_API_KEY` (Production).
+2. **API key.** Go to **Resend → API Keys** and create a key with **Full access**. A "Sending access" key can't read received emails. Put it in Vercel as `RESEND_API_KEY` (Production).
 3. **Webhook.** Go to **Resend → Webhooks → Add webhook** and fill it in:
    - URL: `https://<your-vercel-address>/api/inbound/resend`
    - Event: `email.received`
