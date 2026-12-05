@@ -19,7 +19,9 @@ Milestone 1, **Foundation**, is built:
 
 To connect your accounts, follow [docs/setup.md](docs/setup.md). For the Pi, see [docs/pi-kiosk.md](docs/pi-kiosk.md).
 
-Next: **Import the seed catalog** (milestone 2).
+Milestone 2, **Import the seed catalog**, is built: upload the CSV on Sources. Each row is kept as a source; patterns, designers, acquisitions and copies are created with keyed upserts, so importing the same file again changes nothing. Bundles with unknown contents and truncated titles wait in Review imports.
+
+Next: **Enrich the backfill** (milestone 3).
 
 ## Develop
 

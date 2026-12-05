@@ -1,0 +1,343 @@
+/**
+ * Seed catalog import, writing half: applies an ImportPlan with keyed upserts.
+ *
+ * - Every insert lands on a unique key and does nothing if the row exists, so
+ *   running the same file twice changes nothing.
+ * - Patterns are matched before anything is created: designer + pattern number,
+ *   then any title the pattern was bought under (aliases), then designer + name.
+ * - On an existing pattern, the import only writes fields that are blank with no
+ *   provenance or that a seed row supplied earlier. Manual values and values
+ *   from other sources (enrichment) are never touched.
+ *
+ * Runs with the signed-in owner's client, so row-level security applies throughout.
+ */
+import { createHash } from "node:crypto";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { normalizeKey } from "../keys";
+import type { ImportPlan, PatternField, PlannedPattern } from "./plan";
+
+export type ImportSummary = {
+  rows: number;
+  newPatterns: number;
+  updatedPatterns: number;
+  newDesigners: number;
+  newAcquisitions: number;
+  newCopies: number;
+  newReviewItems: number;
+};
+
+type Row = Record<string, unknown>;
+const CHUNK = 50;
+
+function chunks<T>(items: T[], size = CHUNK): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}
+
+function check<T>(result: { data: T | null; error: { message: string } | null }, what: string): T {
+  if (result.error) throw new Error(`Couldn't ${what}: ${result.error.message}`);
+  return result.data as T;
+}
+
+export function proposedHash(value: unknown) {
+  return createHash("sha256").update(JSON.stringify(value ?? null)).digest("hex");
+}
+
+/** Pattern columns the seed can supply, by provenance field name. */
+function patternColumns(p: PlannedPattern): Partial<Record<PatternField, string | null>> {
+  return {
+    name: p.name,
+    craft: "sewing",
+    pattern_number: p.patternNumber,
+    category: p.category,
+    audience: p.audience,
+    size_range: p.sizeRange,
+  };
+}
+
+export async function writeSeedImport(supabase: SupabaseClient, ownerId: string, plan: ImportPlan): Promise<ImportSummary> {
+  if (plan.problems.length) throw new Error("This plan has problems and can't be imported.");
+  const summary: ImportSummary = {
+    rows: plan.sources.length,
+    newPatterns: 0,
+    updatedPatterns: 0,
+    newDesigners: 0,
+    newAcquisitions: 0,
+    newCopies: 0,
+    newReviewItems: 0,
+  };
+  const now = new Date().toISOString();
+
+  // 1. Sources: one per seed row, keyed by file hash + row number.
+  for (const batch of chunks(plan.sources)) {
+    check(
+      await supabase.from("sources").upsert(
+        batch.map((s) => ({
+          owner_id: ownerId,
+          kind: "seed_csv_row",
+          external_id: s.externalId,
+          reference: s.reference,
+          notes: s.notes,
+          raw: s.raw,
+          fetched_at: now,
+        })),
+        { onConflict: "owner_id,kind,external_id", ignoreDuplicates: true },
+      ),
+      "save the seed rows",
+    );
+  }
+  const seedSources = check<{ id: string; external_id: string }[]>(
+    await supabase.from("sources").select("id, external_id").eq("kind", "seed_csv_row"),
+    "read the seed rows",
+  );
+  const seedSourceIds = new Set(seedSources.map((s) => s.id));
+  const sourceId = new Map(seedSources.map((s) => [s.external_id, s.id]));
+
+  // 2. Designers: matched on normalized name or any alias.
+  const designerId = new Map<string, string>();
+  const loadDesigners = async () => {
+    const rows = check<{ id: string; normalized_name: string; aliases: string[] }[]>(
+      await supabase.from("designers").select("id, normalized_name, aliases"),
+      "read designers",
+    );
+    for (const d of rows) {
+      designerId.set(d.normalized_name, d.id);
+      for (const alias of d.aliases) {
+        const key = normalizeKey(alias);
+        if (key && !designerId.has(key)) designerId.set(key, d.id);
+      }
+    }
+  };
+  await loadDesigners();
+  const newDesigners = plan.designers.filter((d) => !designerId.has(d.key));
+  if (newDesigners.length) {
+    const inserted = check<Row[]>(
+      await supabase
+        .from("designers")
+        .upsert(
+          newDesigners.map((d) => ({ owner_id: ownerId, name: d.name, aliases: [d.name], crafts: ["sewing"] })),
+          { onConflict: "owner_id,normalized_name", ignoreDuplicates: true },
+        )
+        .select("id"),
+      "save designers",
+    );
+    summary.newDesigners = inserted.length;
+    await loadDesigners();
+  }
+
+  // 3. Patterns: match existing ones first, then create the rest.
+  const existing = check<Row[]>(
+    await supabase
+      .from("patterns")
+      .select("id, designer_id, normalized_name, pattern_number, name, craft, category, audience, size_range"),
+    "read patterns",
+  );
+  const aliases = check<{ pattern_id: string; designer_id: string; normalized_alias: string }[]>(
+    await supabase.from("pattern_aliases").select("pattern_id, designer_id, normalized_alias"),
+    "read pattern aliases",
+  );
+  const byNumber = new Map<string, Row>();
+  const byName = new Map<string, Row>();
+  const byId = new Map<string, Row>();
+  for (const p of existing) {
+    byId.set(p.id as string, p);
+    byName.set(`${p.designer_id}:${p.normalized_name}`, p);
+    if (p.pattern_number) byNumber.set(`${p.designer_id}#${String(p.pattern_number).toLowerCase()}`, p);
+  }
+  for (const a of aliases) {
+    const p = byId.get(a.pattern_id);
+    if (p) byName.set(`${a.designer_id}:${a.normalized_alias}`, p);
+  }
+
+  const patternId = new Map<string, string>(); // plan key → id
+  const toInsert: { plan: PlannedPattern; row: Row }[] = [];
+  const matched: { plan: PlannedPattern; row: Row }[] = [];
+  for (const p of plan.patterns) {
+    const dId = designerId.get(p.designerKey);
+    if (!dId) throw new Error(`Designer missing for ${p.name}.`);
+    const hit =
+      (p.patternNumber && byNumber.get(`${dId}#${p.patternNumber.toLowerCase()}`)) ||
+      p.aliases.map((a) => byName.get(`${dId}:${normalizeKey(a)}`)).find(Boolean) ||
+      byName.get(`${dId}:${normalizeKey(p.name)}`);
+    if (hit) {
+      matched.push({ plan: p, row: hit });
+      patternId.set(p.key, hit.id as string);
+    } else {
+      toInsert.push({ plan: p, row: { owner_id: ownerId, designer_id: dId, ...patternColumns(p) } });
+    }
+  }
+
+  const fieldValues: Row[] = [];
+  const provenance = (id: string, p: PlannedPattern, fields: PatternField[]) => {
+    for (const field of fields) {
+      const source = p.fieldSources[field];
+      if (!source) continue;
+      fieldValues.push({ owner_id: ownerId, pattern_id: id, field, origin: "source", source_id: sourceId.get(source), confidence: null });
+    }
+  };
+
+  for (const batch of chunks(toInsert)) {
+    const inserted = check<{ id: string; designer_id: string; normalized_name: string }[]>(
+      await supabase
+        .from("patterns")
+        .upsert(
+          batch.map((b) => b.row),
+          { onConflict: "owner_id,designer_id,normalized_name", ignoreDuplicates: true },
+        )
+        .select("id, designer_id, normalized_name"),
+      "save patterns",
+    );
+    summary.newPatterns += inserted.length;
+    const insertedByKey = new Map(inserted.map((r) => [`${r.designer_id}:${r.normalized_name}`, r.id]));
+    for (const { plan: p, row } of batch) {
+      const id = insertedByKey.get(`${row.designer_id}:${normalizeKey(p.name)}`);
+      if (!id) throw new Error(`Couldn't save ${p.name}; it may clash with an existing pattern.`);
+      patternId.set(p.key, id);
+      provenance(id, p, Object.keys(p.fieldSources) as PatternField[]);
+    }
+  }
+
+  // Existing patterns: refresh only fields that are blank-without-provenance or seed-owned.
+  if (matched.length) {
+    const ids = matched.map((m) => m.row.id as string);
+    const fv: { pattern_id: string; field: string; origin: string; source_id: string | null }[] = [];
+    for (const batch of chunks(ids)) {
+      fv.push(
+        ...check<typeof fv>(
+          await supabase.from("field_values").select("pattern_id, field, origin, source_id").in("pattern_id", batch),
+          "read field provenance",
+        ),
+      );
+    }
+    const fvByKey = new Map(fv.map((f) => [`${f.pattern_id}:${f.field}`, f]));
+    for (const { plan: p, row } of matched) {
+      const id = row.id as string;
+      const changes: Row = {};
+      const changedFields: PatternField[] = [];
+      for (const [field, value] of Object.entries(patternColumns(p)) as [PatternField, string | null][]) {
+        if (value == null || row[field] === value) continue;
+        const prior = fvByKey.get(`${id}:${field}`);
+        const seedOwned = prior?.origin === "source" && prior.source_id != null && seedSourceIds.has(prior.source_id);
+        if (prior && !seedOwned) continue; // manual, inferred or another source: leave it
+        changes[field] = value;
+        changedFields.push(field);
+      }
+      if (changedFields.length) {
+        check(await supabase.from("patterns").update(changes).eq("id", id), `update ${p.name}`);
+        summary.updatedPatterns += 1;
+        provenance(id, p, changedFields);
+      }
+    }
+  }
+
+  for (const batch of chunks(fieldValues)) {
+    check(
+      await supabase.from("field_values").upsert(batch, { onConflict: "pattern_id,field" }),
+      "save field provenance",
+    );
+  }
+
+  // Every title a pattern was bought under becomes an alias key for later matching.
+  const aliasRows = plan.patterns.flatMap((p) =>
+    p.aliases.map((alias) => ({
+      owner_id: ownerId,
+      pattern_id: patternId.get(p.key),
+      designer_id: designerId.get(p.designerKey),
+      alias,
+    })),
+  );
+  for (const batch of chunks(aliasRows)) {
+    check(
+      await supabase
+        .from("pattern_aliases")
+        .upsert(batch, { onConflict: "owner_id,designer_id,normalized_alias", ignoreDuplicates: true }),
+      "save pattern aliases",
+    );
+  }
+
+  // 4. Acquisitions: one per seed row, keyed by source + line item.
+  for (const batch of chunks(plan.acquisitions)) {
+    const inserted = check<Row[]>(
+      await supabase
+        .from("acquisitions")
+        .upsert(
+          batch.map((a) => ({
+            owner_id: ownerId,
+            source_id: sourceId.get(a.sourceExternalId),
+            line_item_key: a.lineItemKey,
+            title_as_bought: a.titleAsBought,
+            release_type: a.releaseType,
+            acquired_on: a.acquiredOn,
+            method: a.method,
+            collection: a.collection,
+            price: a.price,
+            contents_status: a.contentsStatus,
+          })),
+          { onConflict: "owner_id,source_id,line_item_key", ignoreDuplicates: true },
+        )
+        .select("id"),
+      "save acquisitions",
+    );
+    summary.newAcquisitions += inserted.length;
+  }
+  const acquisitionId = new Map<string, string>();
+  for (const batch of chunks([...sourceId.values()])) {
+    const rows = check<{ id: string; source_id: string; line_item_key: string }[]>(
+      await supabase.from("acquisitions").select("id, source_id, line_item_key").in("source_id", batch),
+      "read acquisitions",
+    );
+    for (const r of rows) acquisitionId.set(`${r.source_id}|${r.line_item_key}`, r.id);
+  }
+  const acqId = (sourceExternalId: string, lineItemKey: string) =>
+    acquisitionId.get(`${sourceId.get(sourceExternalId)}|${lineItemKey}`);
+
+  // 5. Copies: each format of a pattern, tied to the acquisition that gave it.
+  const copyRows = plan.acquisitions.flatMap((a) =>
+    a.patternKey
+      ? a.formats.map((format) => ({
+          owner_id: ownerId,
+          pattern_id: patternId.get(a.patternKey!),
+          acquisition_id: acqId(a.sourceExternalId, a.lineItemKey),
+          format,
+        }))
+      : [],
+  );
+  for (const batch of chunks(copyRows)) {
+    const inserted = check<Row[]>(
+      await supabase
+        .from("copies")
+        .upsert(batch, { onConflict: "pattern_id,acquisition_id,format", ignoreDuplicates: true })
+        .select("id"),
+      "save copies",
+    );
+    summary.newCopies += inserted.length;
+  }
+
+  // 6. Review items: keyed by record + field + proposed value, so a re-run never asks twice.
+  const reviewRows = plan.reviews.map((r) => ({
+    owner_id: ownerId,
+    record_kind: r.target.kind,
+    record_id:
+      r.target.kind === "pattern"
+        ? patternId.get(r.target.patternKey)
+        : acqId(r.target.sourceExternalId, r.target.lineItemKey),
+    field: r.field,
+    proposed_value: r.proposedValue,
+    proposed_hash: proposedHash(r.proposedValue),
+    reason: r.reason,
+    source_id: sourceId.get(r.sourceExternalId),
+  }));
+  for (const batch of chunks(reviewRows)) {
+    const inserted = check<Row[]>(
+      await supabase
+        .from("review_items")
+        .upsert(batch, { onConflict: "owner_id,record_kind,record_id,field,proposed_hash", ignoreDuplicates: true })
+        .select("id"),
+      "save review items",
+    );
+    summary.newReviewItems += inserted.length;
+  }
+
+  return summary;
+}
