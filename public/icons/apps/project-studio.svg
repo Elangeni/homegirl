@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-labelledby="title">
+  <title id="title">Project Studio</title>
+  <rect width="128" height="128" rx="27" fill="#FFA4A4"/>
+  <g fill="none" stroke="#292524" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="42" cy="86" r="12"/>
+  <circle cx="86" cy="86" r="12"/>
+  <path d="M50 77 89 31c3 13-2 23-10 32L64 80M78 77 39 31c-3 13 2 23 10 32l15 17"/>
+  <circle cx="64" cy="66" r="2.4" fill="#292524" stroke="none"/>
+  </g>
+</svg>

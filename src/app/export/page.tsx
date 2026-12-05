@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { EXPORT_TABLES } from "@/lib/export/tables";
+import { BackLink } from "@/ui/BackLink";
 import { PageContent } from "@/ui/PageContent";
 import { PageHeader } from "@/ui/PageHeader";
 import { SystemBar } from "@/ui/SystemBar";
@@ -30,7 +31,8 @@ export default function ExportPage() {
     <>
       <SystemBar />
       <PageContent className={styles.page}>
-        <PageHeader eyebrow="System" title="Data export." />
+        <BackLink href="/settings">Settings</BackLink>
+        <PageHeader eyebrow="Settings" title="Data export." />
         <p className={styles.intro}>
           Everything Homegirl keeps is yours to take. Downloads are made when you ask and aren’t stored anywhere.
         </p>

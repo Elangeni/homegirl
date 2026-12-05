@@ -4,6 +4,7 @@ import { requireOwner } from "@/lib/auth";
 import { enrichmentStatus } from "@/lib/enrich/status";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { Notice } from "@/ui/Notice";
+import { BackLink } from "@/ui/BackLink";
 import { PageContent } from "@/ui/PageContent";
 import { PageHeader } from "@/ui/PageHeader";
 import { SystemBar } from "@/ui/SystemBar";
@@ -100,7 +101,8 @@ export default function SourcesPage() {
     <>
       <SystemBar />
       <PageContent>
-        <PageHeader eyebrow="System" title="Sources." />
+        <BackLink href="/settings">Settings</BackLink>
+        <PageHeader eyebrow="Settings" title="Sources." />
         <div className={styles.body}>
           <section className={styles.section} aria-labelledby="seed-heading">
             <h2 id="seed-heading" className={styles.heading}>

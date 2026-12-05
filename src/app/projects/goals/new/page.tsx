@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "New shopping goal" };
 export default function NewGoalPage() {
   return (
     <>
-      <SystemBar current="projects" />
+      <SystemBar />
       <PageContent className={styles.page}>
         <Link href="/projects" className={styles.link}>
           ← All projects
