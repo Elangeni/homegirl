@@ -3,8 +3,8 @@
   flex-direction: column;
   gap: 19px;
   padding: 38px 42px;
-  background: var(--action);
-  color: var(--white);
+  background: var(--surface);
+  color: var(--ink);
 }
 
 .edition {

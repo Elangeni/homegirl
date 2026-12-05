@@ -1,68 +1,280 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { listLibrary, searchLibrary, type LibraryEntry } from "@/lib/library/patterns";
+import {
+  activeFilters,
+  browse,
+  browseHref,
+  clearFiltersHref,
+  parseBrowse,
+  type BrowseEntry,
+  type BrowsePrefs,
+  type BrowseState,
+  LIBRARY_PREFS_KEY,
+} from "@/lib/library/browse";
+import { garmentArtFor, GENERIC_ART } from "@/lib/library/garment-art";
+import { listLibrary } from "@/lib/library/patterns";
+import { getPreference } from "@/lib/preferences";
 import { Button } from "@/ui/Button";
-import { Cover } from "@/ui/Cover";
-import { LauncherLink } from "@/ui/LauncherLink";
 import { Notice } from "@/ui/Notice";
 import { PageContent } from "@/ui/PageContent";
-import { PageHeader } from "@/ui/PageHeader";
-import { RecordList } from "@/ui/RecordList";
+import { PatternImage, type ImageCandidate } from "@/ui/PatternImage";
 import { SystemBar } from "@/ui/SystemBar";
-import { TextField } from "@/ui/TextField";
+import { FavoriteButton } from "./FavoriteButton";
+import { FilterSelect } from "./FilterSelect";
+import { PrefSaver } from "./PrefSaver";
 import styles from "./page.module.css";
 
 export const metadata: Metadata = { title: "Pattern Library" };
 
 const FORMAT_LABEL: Record<string, string> = { pdf: "PDF", paper: "Paper" };
+const CRAFT_TABS = [
+  { value: null, label: "All" },
+  { value: "sewing", label: "Sewing" },
+  { value: "knitting", label: "Knitting" },
+  { value: "crochet", label: "Crochet" },
+] as const;
+const SORTS = [
+  { value: "name", label: "Name" },
+  { value: "designer", label: "Designer" },
+  { value: "acquired", label: "Newest purchase" },
+  { value: "added", label: "Recently added" },
+] as const;
 
-function meta(e: LibraryEntry) {
+function images(e: BrowseEntry, mode: BrowseState["image"]): { verified: ImageCandidate[]; fallbacks: ImageCandidate[] } {
+  const cover = e.coverId ? { src: `/images/${e.coverId}`, alt: `Cover of ${e.name}` } : null;
+  const drawing = e.lineDrawingId ? { src: `/images/${e.lineDrawingId}`, alt: `Line drawing of ${e.name}` } : null;
+  const art = garmentArtFor(e.category);
+  // The name sits right beside the image, so illustrations carry an empty alt.
+  const fallbacks = [{ src: art.src, alt: "" }, ...(art.key === "generic" ? [] : [{ src: GENERIC_ART.src, alt: "" }])];
+  const verified = (mode === "drawing" ? [drawing] : [cover, drawing]).filter((c): c is ImageCandidate => Boolean(c));
+  return { verified, fallbacks };
+}
+
+function meta(e: BrowseEntry) {
   return [
-    e.designer,
     e.patternNumber && e.patternNumber !== e.name ? e.patternNumber : null,
     e.category,
     e.audience === "kids" ? "Kids" : null,
     e.sizeRange,
     e.formats.map((f) => FORMAT_LABEL[f] ?? f).join(" + "),
-    ...e.memberships,
+    e.craft !== "sewing" ? e.craft[0].toUpperCase() + e.craft.slice(1) : null,
   ]
     .filter(Boolean)
     .join(" · ");
 }
 
-async function Library({ searchParams }: { searchParams: PageProps<"/patterns">["searchParams"] }) {
-  const { q } = await searchParams;
-  const query = typeof q === "string" ? q.trim() : "";
-  const all = await listLibrary();
-  const shown = searchLibrary(all, query);
+function hrefMap(state: BrowseState, key: "category" | "designer" | "format" | "audience", values: string[]) {
+  return Object.fromEntries([["", browseHref(state, { [key]: null })], ...values.map((v) => [v, browseHref(state, { [key]: v })])]);
+}
 
-  if (!all.length) {
+function Results({ entries, state }: { entries: BrowseEntry[]; state: BrowseState }) {
+  if (state.view === "list") {
     return (
-      <Notice title="No patterns yet">Import the seed catalog from Sources to fill the library.</Notice>
+      <ul className={styles.list} aria-label="Patterns">
+        {entries.map((e) => {
+          const img = images(e, state.image);
+          return (
+            <li key={e.id} className={styles.row}>
+              <Link href={`/patterns/${e.id}`} className={styles.rowLink}>
+                <PatternImage images={img.verified} fallbacks={img.fallbacks} />
+                <span className={styles.rowText}>
+                  <span className={styles.name}>{e.name}</span>
+                  <span className={styles.designer}>{e.designer}</span>
+                  <span className={styles.meta}>{meta(e)}</span>
+                </span>
+              </Link>
+              <FavoriteButton patternId={e.id} favorite={e.favorite} name={e.name} />
+            </li>
+          );
+        })}
+      </ul>
     );
   }
   return (
-    <>
-      <form className={styles.search} role="search" action="/patterns">
-        <TextField label="Search" name="q" type="search" defaultValue={query} placeholder="Name, designer, number, category or size" />
-        <Button type="submit" variant="quiet">
-          Search
-        </Button>
-      </form>
-      <p className={styles.count} aria-live="polite">
-        {query ? `${shown.length} of ${all.length} patterns` : `${all.length} patterns`}
-      </p>
-      <RecordList label="Patterns" items={shown.map((e) => ({
-          key: e.id,
-          title: (
-            <Link href={`/patterns/${e.id}`} className={styles.rowLink}>
-              {e.name}
+    <ul className={styles.grid} aria-label="Patterns">
+      {entries.map((e) => {
+        const img = images(e, state.image);
+        return (
+          <li key={e.id} className={styles.card}>
+            <Link href={`/patterns/${e.id}`} className={styles.cardLink}>
+              <PatternImage images={img.verified} fallbacks={img.fallbacks} size="card" labelFallback />
+              <span className={styles.name}>{e.name}</span>
+              <span className={styles.designer}>{e.designer}</span>
             </Link>
-          ),
-          meta: meta(e),
-          media: <Cover src={e.coverId ? `/images/${e.coverId}` : null} name={e.name} />,
-        }))} />
+            <FavoriteButton patternId={e.id} favorite={e.favorite} name={e.name} />
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+async function Library({ searchParams }: { searchParams: PageProps<"/patterns">["searchParams"] }) {
+  // Reading the request first keeps everything below at request time.
+  const params = await searchParams;
+  const [saved, all] = await Promise.all([getPreference<BrowsePrefs>(LIBRARY_PREFS_KEY), listLibrary()]);
+  const state = parseBrowse(params, saved ?? {});
+
+  if (!all.length) {
+    return <Notice title="No patterns yet">Import the seed catalog from Sources to fill the library.</Notice>;
+  }
+  const result = browse(all, state);
+  const active = activeFilters(state);
+  const filtersOpen = Boolean(state.category || state.designer || state.format || state.audience);
+  const showCraft = true; // Always: knitting and crochet are first-class even before any are imported.
+
+  return (
+    <>
+      <PrefSaver current={{ view: state.view, image: state.image, sort: state.sort }} saved={saved ?? {}} />
+      <div className={styles.toolbar}>
+        <form className={styles.search} role="search" action="/patterns">
+          <label htmlFor="library-search" className="visually-hidden">
+            Search patterns
+          </label>
+          <input
+            id="library-search"
+            className={styles.searchInput}
+            name="q"
+            type="search"
+            defaultValue={state.q}
+            placeholder="Search name, designer, number or category"
+          />
+          {/* Keep the other filters when searching. */}
+          {(["craft", "category", "designer", "format", "audience", "missing"] as const).map((k) =>
+            state[k] ? <input key={k} type="hidden" name={k} value={state[k]!} /> : null,
+          )}
+          {state.favorites ? <input type="hidden" name="favorites" value="1" /> : null}
+          <Button type="submit" variant="quiet">
+            Search
+          </Button>
+        </form>
+
+        {showCraft ? (
+          <nav className={styles.tabs} aria-label="Craft">
+            {CRAFT_TABS.map((t) => (
+              <Link
+                key={t.label}
+                href={browseHref(state, { craft: t.value, category: null })}
+                className={styles.tab}
+                aria-current={state.craft === t.value ? "page" : undefined}
+              >
+                {t.label}
+              </Link>
+            ))}
+          </nav>
+        ) : null}
+
+        <details className={styles.filters} open={filtersOpen || undefined}>
+          <summary className={styles.filtersSummary}>
+            Filters{active.length ? ` (${active.length})` : ""}
+          </summary>
+          <div className={styles.filterGrid}>
+            <FilterSelect
+              label="Category"
+              value={state.category}
+              allLabel="All categories"
+              options={result.facets.category}
+              hrefs={hrefMap(state, "category", result.facets.category.map((f) => f.value))}
+            />
+            <FilterSelect
+              label="Designer"
+              value={state.designer}
+              allLabel="All designers"
+              options={result.facets.designer}
+              hrefs={hrefMap(state, "designer", result.facets.designer.map((f) => f.value))}
+            />
+            <FilterSelect
+              label="Format"
+              value={state.format}
+              allLabel="Any format"
+              options={result.facets.format}
+              hrefs={hrefMap(state, "format", result.facets.format.map((f) => f.value))}
+            />
+            <FilterSelect
+              label="Audience"
+              value={state.audience}
+              allLabel="Anyone"
+              options={result.facets.audience}
+              hrefs={hrefMap(state, "audience", result.facets.audience.map((f) => f.value))}
+            />
+          </div>
+        </details>
+
+        <div className={styles.viewBar}>
+          <Link
+            href={browseHref(state, { favorites: !state.favorites })}
+            className={styles.toggle}
+            aria-pressed={state.favorites}
+          >
+            ★ Favorites{result.favorites ? ` (${result.favorites})` : ""}
+          </Link>
+          <FilterSelect
+            quiet
+            label="Sort"
+            value={state.sort}
+            options={[...SORTS]}
+            hrefs={Object.fromEntries(SORTS.map((s) => [s.value, browseHref(state, { sort: s.value })]))}
+          />
+          <div className={styles.segment} role="group" aria-label="Layout">
+            <Link href={browseHref(state, { view: "grid" })} className={styles.toggle} aria-pressed={state.view === "grid"}>
+              Grid
+            </Link>
+            <Link href={browseHref(state, { view: "list" })} className={styles.toggle} aria-pressed={state.view === "list"}>
+              List
+            </Link>
+          </div>
+          <div className={styles.segment} role="group" aria-label="Images">
+            <Link href={browseHref(state, { image: "cover" })} className={styles.toggle} aria-pressed={state.image === "cover"}>
+              Covers
+            </Link>
+            <Link href={browseHref(state, { image: "drawing" })} className={styles.toggle} aria-pressed={state.image === "drawing"}>
+              Drawings
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      <div className={styles.status} aria-live="polite">
+        <p className={styles.count}>
+          {result.shown.length === result.total ? `${result.total} patterns` : `${result.shown.length} of ${result.total} patterns`}
+        </p>
+        {active.length ? (
+          <ul className={styles.chips} aria-label="Active filters">
+            {active.map((f) => (
+              <li key={f.key}>
+                <Link href={f.href} className={styles.chip} aria-label={`Remove filter: ${f.label}`}>
+                  {f.label} <span aria-hidden="true">×</span>
+                </Link>
+              </li>
+            ))}
+            <li>
+              <Link href={clearFiltersHref(state)} className={styles.clear}>
+                Clear all
+              </Link>
+            </li>
+          </ul>
+        ) : null}
+      </div>
+      {state.image === "drawing" ? (
+        <p className={styles.count}>
+          Showing line drawings. Patterns without one show a generic illustration of their category, marked “Illustration”.
+        </p>
+      ) : null}
+
+      {result.shown.length ? (
+        <Results entries={result.shown} state={state} />
+      ) : (
+        <Notice title="No patterns match">
+          Try fewer filters, or <Link href={clearFiltersHref(state)}>clear them all</Link>.
+        </Notice>
+      )}
+
+      <p className={styles.housekeeping}>
+        <Link href={browseHref(state, { missing: "image" })}>{result.missingImage} without an image</Link>
+        {" · "}
+        <Link href={browseHref(state, { missing: "details" })}>{result.incomplete} missing a category or size range</Link>
+      </p>
     </>
   );
 }
@@ -70,14 +282,12 @@ async function Library({ searchParams }: { searchParams: PageProps<"/patterns">[
 export default function PatternLibraryPage(props: PageProps<"/patterns">) {
   return (
     <>
-      <SystemBar context={"PATTERN LIBRARY  /  INDEX 02"} end={<LauncherLink />} />
-      <PageContent>
-        <PageHeader eyebrow="Pattern Library" title="Your patterns." />
-        <div className={styles.body}>
-          <Suspense fallback={<p className={styles.count}>Loading…</p>}>
-            <Library searchParams={props.searchParams} />
-          </Suspense>
-        </div>
+      <SystemBar current="patterns" />
+      <PageContent className={styles.page}>
+        <h1 className="visually-hidden">Pattern Library</h1>
+        <Suspense fallback={<p className={styles.count}>Loading…</p>}>
+          <Library searchParams={props.searchParams} />
+        </Suspense>
       </PageContent>
     </>
   );

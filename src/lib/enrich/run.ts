@@ -22,12 +22,37 @@ export type BatchSummary = {
   fieldsFilled: number;
   covers: number;
   lineDrawings: number;
+  imageFailures: number;
   reviewItems: number;
   /** Sites that refused this run, by enricher label, with the reason. */
   blocked: Record<string, string>;
   /** Patterns still due whose sites didn't refuse. */
   remaining: number;
 };
+
+export type LookupState = "linked" | "due" | "retry_later" | "gave_up" | "in_review" | "manual" | "unsupported";
+
+/** Where a pattern stands with automatic lookup. Pure, shared by the runner and the Sources page. */
+export function lookupState(
+  p: {
+    product_url: string | null;
+    designers: { normalized_name: string } | null;
+    field_values: { field: string; origin: string | null; failed_attempts: number; updated_at: string }[];
+  },
+  inReview: boolean,
+  now: number,
+): LookupState {
+  if (p.product_url) return "linked";
+  const key = p.designers?.normalized_name;
+  if (!key || !enricherFor(key)) return "unsupported";
+  if (inReview) return "in_review";
+  const fv = p.field_values.find((f) => f.field === "product_url");
+  if (fv?.origin === "manual") return "manual";
+  if ((fv?.failed_attempts ?? 0) >= MAX_FAILED_ATTEMPTS) return "gave_up";
+  // A miss is retried on a later day, not again in the same run.
+  if (fv?.failed_attempts && Date.parse(fv.updated_at) > now - RETRY_AFTER_MS) return "retry_later";
+  return "due";
+}
 
 type Row = EnrichablePattern & {
   pattern_number: string | null;
@@ -40,7 +65,11 @@ const ORDER = new Map(ENRICHERS.map(([key], index) => [key, index]));
 export async function enrichBatch(
   supabase: SupabaseClient,
   ownerId: string,
-  { budgetMs = 40_000, maxPatterns = 15 }: { budgetMs?: number; maxPatterns?: number } = {},
+  {
+    budgetMs = 40_000,
+    maxPatterns = 15,
+    maxPerDesigner = Infinity,
+  }: { budgetMs?: number; maxPatterns?: number; /** For sampling across designers. */ maxPerDesigner?: number } = {},
 ): Promise<BatchSummary> {
   const started = Date.now();
   const summary: BatchSummary = {
@@ -51,6 +80,7 @@ export async function enrichBatch(
     fieldsFilled: 0,
     covers: 0,
     lineDrawings: 0,
+    imageFailures: 0,
     reviewItems: 0,
     blocked: {},
     remaining: 0,
@@ -70,14 +100,7 @@ export async function enrichBatch(
   const inReview = new Set((waiting.data ?? []).map((r) => r.record_id as string));
 
   const due = ((patterns.data ?? []) as unknown as Row[])
-    .filter((p) => {
-      const key = p.designers?.normalized_name;
-      if (!key || !enricherFor(key) || inReview.has(p.id)) return false;
-      const fv = p.field_values.find((f) => f.field === "product_url");
-      if (fv?.origin === "manual" || (fv?.failed_attempts ?? 0) >= MAX_FAILED_ATTEMPTS) return false;
-      // A miss is retried on a later day, not again in the same run.
-      return !(fv?.failed_attempts && Date.parse(fv.updated_at) > started - RETRY_AFTER_MS);
-    })
+    .filter((p) => lookupState(p, inReview.has(p.id), started) === "due")
     .sort(
       (a, b) =>
         (ORDER.get(a.designers!.normalized_name) ?? 99) - (ORDER.get(b.designers!.normalized_name) ?? 99) ||
@@ -87,11 +110,13 @@ export async function enrichBatch(
   const fetcher = new PoliteFetcher();
   const blockedKeys = new Set<string>();
   const done = new Set<string>();
+  const perDesigner = new Map<string, number>();
 
   for (const pattern of due) {
     if (summary.processed >= maxPatterns || Date.now() - started > budgetMs) break;
     const key = pattern.designers!.normalized_name;
-    if (blockedKeys.has(key)) continue;
+    if (blockedKeys.has(key) || (perDesigner.get(key) ?? 0) >= maxPerDesigner) continue;
+    perDesigner.set(key, (perDesigner.get(key) ?? 0) + 1);
     const enricher = enricherFor(key)!;
 
     const result = await enricher.lookup(
@@ -115,8 +140,56 @@ export async function enrichBatch(
     summary.reviewItems += outcome.reviewItems;
     if (outcome.cover) summary.covers += 1;
     if (outcome.lineDrawing) summary.lineDrawings += 1;
+    summary.imageFailures += outcome.imageFailures;
   }
 
   summary.remaining = due.filter((p) => !done.has(p.id) && !blockedKeys.has(p.designers!.normalized_name)).length;
   return summary;
+}
+
+export type RunTrigger = "manual" | "scheduled" | "backfill";
+
+/**
+ * One recorded batch: writes a row to enrichment_runs before and after, so the Sources
+ * page shows what ran, what it found and what failed. Safe to stop at any point; the
+ * next run carries on from the library's state.
+ */
+export async function recordedBatch(
+  supabase: SupabaseClient,
+  ownerId: string,
+  trigger: RunTrigger,
+  options?: Parameters<typeof enrichBatch>[2],
+): Promise<BatchSummary> {
+  const started = await supabase.from("enrichment_runs").insert({ owner_id: ownerId, trigger }).select("id").single();
+  if (started.error) throw new Error(`Couldn't record the run: ${started.error.message}`);
+  const runId = (started.data as { id: string }).id;
+  try {
+    const s = await enrichBatch(supabase, ownerId, options);
+    await supabase
+      .from("enrichment_runs")
+      .update({
+        status: "done",
+        finished_at: new Date().toISOString(),
+        processed: s.processed,
+        matched: s.matched,
+        suggested: s.suggested,
+        not_found: s.notFound,
+        fields_filled: s.fieldsFilled,
+        covers: s.covers,
+        line_drawings: s.lineDrawings,
+        image_failures: s.imageFailures,
+        review_items: s.reviewItems,
+        remaining: s.remaining,
+        blocked: s.blocked,
+      })
+      .eq("id", runId);
+    return s;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    await supabase
+      .from("enrichment_runs")
+      .update({ status: "failed", finished_at: new Date().toISOString(), error: message.slice(0, 500) })
+      .eq("id", runId);
+    throw error;
+  }
 }

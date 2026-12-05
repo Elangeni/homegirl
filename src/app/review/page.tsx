@@ -3,7 +3,6 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { listMissingCovers, listOpenReviewItems } from "@/lib/review/queue";
 import { Eyebrow } from "@/ui/Eyebrow";
-import { LauncherLink } from "@/ui/LauncherLink";
 import { PageContent } from "@/ui/PageContent";
 import { PageHeader } from "@/ui/PageHeader";
 import { RecordList } from "@/ui/RecordList";
@@ -55,9 +54,9 @@ async function MissingCovers() {
 export default function ReviewPage() {
   return (
     <>
-      <SystemBar context={"SYSTEM  /  REVIEW"} end={<LauncherLink />} />
+      <SystemBar />
       <PageContent>
-        <PageHeader eyebrow="02 / System" title="Review imports." />
+        <PageHeader eyebrow="System" title="Review imports." />
         <div className={styles.body}>
           <section className={styles.section} aria-labelledby="queue-heading">
             <Eyebrow as="h2" tone="action">

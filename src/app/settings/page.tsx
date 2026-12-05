@@ -16,8 +16,7 @@ async function SignedInAs() {
 export default function SettingsPage() {
   return (
     <Placeholder
-      context={"SYSTEM  /  SETTINGS"}
-      eyebrow="02 / System"
+      eyebrow="System"
       title="Settings & account."
       arrives="Connected services and preferences arrive alongside live intake (milestone 4)."
     >

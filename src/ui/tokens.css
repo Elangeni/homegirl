@@ -1,28 +1,29 @@
 /*
  * Homegirl design tokens, from the Figma "Homegirl · Design system" frame.
- * Cream (paper) is the everyday canvas. Sea glass (selection) marks selected states,
- * coral (signal) and blush (rose) add warmth, and deep teal (action) keeps actions readable.
+ * Vanilla is the canvas, seafoam the secondary surface, coral and blush the accents,
+ * and warm charcoal carries all text and icons, so contrast stays high on every pastel.
  *
  * Figma letter-spacing values are percentages of font size; they're converted to em here.
  */
 :root {
-  /* Core palette */
-  --paper: #fcf9ea;
-  --ink: #20211f;
-  --action: #285750;
-  --accent: #803b48;
-  --signal: #ffa4a4;
-  --inverse: #181c1b;
-  --white: #ffffff;
+  /* Palette (approved revision). Use the semantic names below in components. */
+  --vanilla: #fcf9ea;
+  --seafoam: #badfdb;
+  --coral: #ffa4a4;
+  --blush: #ffbdbd;
+  --charcoal: #292524;
 
-  /* Supporting */
-  --muted: #575a52;
-  --rule: #ccc6b1;
-  --soft: #b8bdb1;
-  --inset: #f1eddb;
-  --selection: #badfdb;
-  --rose: #ffbdbd;
-  --amber: #f8e7cf;
+  /* Semantic roles. Text on every surface is charcoal (dark on pastel). */
+  --paper: var(--vanilla);         /* page background */
+  --surface: var(--seafoam);       /* secondary surfaces: hero, app tiles, info notices */
+  --accent: var(--coral);          /* primary accent: primary buttons, wordmark mark */
+  --accent-soft: var(--blush);     /* secondary accent: attention notices, "Mine" marks */
+  --ink: var(--charcoal);          /* text and icons */
+  --action: var(--charcoal);       /* links and labels that act; underlined, not colored */
+  --muted: #5a544d;                /* secondary text: 6.9:1 on vanilla, 4.8:1 on seafoam */
+  --rule: #d8d1bc;                 /* hairlines */
+  --inset: #f2edd9;                /* quiet wells, image boxes */
+  --white: #ffffff;                /* form fields */
 
   /* Families (set by next/font in the root layout) */
   --font-display: var(--font-space-grotesk), "Space Grotesk", system-ui, sans-serif;
@@ -46,12 +47,20 @@
   --page-pad-x: 72px;
   --page-pad-y: 48px;
   --target-min: 44px;
-  --focus-ring: 2px solid var(--action);
+  --focus-ring: 2px solid var(--charcoal);
 }
 
 @media (max-width: 720px) {
   :root {
     --page-pad-x: 18px;
     --page-pad-y: 25px;
+  }
+}
+
+/* Short landscape screens (the Pi's 800×480 and 1024×600 displays). */
+@media (max-height: 640px) and (orientation: landscape) {
+  :root {
+    --system-bar-height: 56px;
+    --page-pad-y: 20px;
   }
 }

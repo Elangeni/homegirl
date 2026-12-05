@@ -1,14 +1,14 @@
 .bar {
-  background: var(--inverse);
-  color: var(--paper);
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule);
 }
 
 .inner {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
   min-height: var(--system-bar-height);
-  padding: 0 28px;
+  padding: 0 var(--page-pad-x);
 }
 
 .wordmark {
@@ -22,7 +22,7 @@
 .tab {
   width: 12px;
   height: 12px;
-  background: var(--signal);
+  background: var(--accent);
 }
 
 .brand {
@@ -31,30 +31,69 @@
   font-size: var(--type-brand-size);
   line-height: var(--type-brand-line);
   letter-spacing: var(--type-brand-track);
-  color: var(--paper);
+  color: var(--ink);
   white-space: nowrap;
 }
 
-.context {
-  flex: 1 1 0;
-  min-width: 0;
-  overflow: hidden;
-  white-space: pre;
-  text-overflow: ellipsis;
-  color: var(--soft);
-}
-
-.end {
+.nav {
   display: flex;
   align-items: center;
-  flex-shrink: 0;
+  gap: 4px;
+  margin-left: auto;
+  min-width: 0;
+}
+
+.app {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  padding: 0 12px;
+  border-bottom: 3px solid transparent;
+  font-weight: 600;
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.app:hover {
+  background: var(--inset);
+}
+
+.app[aria-current="page"] {
+  border-bottom-color: var(--accent);
+}
+
+.short {
+  display: none;
+}
+
+.settings {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--target-min);
+  height: var(--target-min);
+}
+
+.settings:hover {
+  background: var(--inset);
 }
 
 @media (max-width: 720px) {
   .inner {
-    padding: 0 16px;
+    gap: 8px;
   }
-  .context {
-    visibility: hidden;
+  .brand {
+    font-size: 22px;
+  }
+  .app {
+    padding: 0 8px;
+  }
+  .long {
+    display: none;
+  }
+  .short {
+    display: inline;
   }
 }

@@ -3,7 +3,8 @@ import { createServerClient } from "@supabase/ssr";
 import { getSupabaseConfig } from "@/lib/supabase/config";
 
 // Routes reachable without a session. Everything else requires sign-in.
-const PUBLIC_PATHS = ["/sign-in", "/auth/confirm"];
+// /api/cron checks its own secret (CRON_SECRET) and never serves personal data.
+const PUBLIC_PATHS = ["/sign-in", "/auth/confirm", "/api/cron"];
 
 function isPublic(pathname: string) {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
@@ -59,7 +60,7 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // Everything except framework assets and the public icon set.
-    "/((?!_next/static|_next/image|icons/|favicon.ico|robots.txt).*)",
+    // Everything except framework assets, the icon set and the generic garment art.
+    "/((?!_next/static|_next/image|icons/|garments/|favicon.ico|robots.txt).*)",
   ],
 };

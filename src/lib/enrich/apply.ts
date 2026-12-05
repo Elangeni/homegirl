@@ -38,6 +38,8 @@ export type ApplyOutcome = {
   reviewItems: number;
   cover: boolean;
   lineDrawing: boolean;
+  /** Images the page named that couldn't be fetched or stored. */
+  imageFailures: number;
 };
 
 type Column = "product_url" | "description" | "category" | "audience" | "size_range" | "fabric_type" | "suggested_fabrics";
@@ -85,17 +87,17 @@ async function storeImage(
   url: string,
   sourceId: string,
   fvs: Map<string, FieldValue>,
-): Promise<boolean> {
-  if (fvs.get(role)?.origin === "manual") return false;
+): Promise<"stored" | "skipped" | "failed"> {
+  if (fvs.get(role)?.origin === "manual") return "skipped";
   const existing = await supabase.from("assets").select("id").eq("pattern_id", patternId).eq("role", role).limit(1);
   fail("read images", existing.error);
-  if (existing.data?.length) return false; // one image per role; a better one is a manual choice
+  if (existing.data?.length) return "skipped"; // one image per role; a better one is a manual choice
 
   const image = await fetcher.get(url, "image/*");
-  if (!image.ok) return false;
+  if (!image.ok) return "failed";
   const type = image.contentType.split(";")[0].trim().toLowerCase();
   const ext = IMAGE_TYPES[type];
-  if (!ext || image.body.byteLength > MAX_IMAGE_BYTES) return false;
+  if (!ext || image.body.byteLength > MAX_IMAGE_BYTES) return "failed";
 
   const hash = createHash("sha256").update(new Uint8Array(image.body)).digest("hex");
   const path = `${ownerId}/${patternId}/${role}-${hash.slice(0, 16)}.${ext}`;
@@ -106,7 +108,7 @@ async function storeImage(
     { onConflict: "pattern_id,role,content_hash", ignoreDuplicates: true },
   );
   fail("save an image record", error);
-  return true;
+  return "stored";
 }
 
 async function recordAttempt(supabase: SupabaseClient, ownerId: string, pattern: EnrichablePattern, fv: FieldValue | undefined) {
@@ -131,7 +133,14 @@ export async function applyLookup(
   pattern: EnrichablePattern,
   result: LookupResult,
 ): Promise<ApplyOutcome> {
-  const outcome: ApplyOutcome = { kind: result.kind, fieldsFilled: 0, reviewItems: 0, cover: false, lineDrawing: false };
+  const outcome: ApplyOutcome = {
+    kind: result.kind,
+    fieldsFilled: 0,
+    reviewItems: 0,
+    cover: false,
+    lineDrawing: false,
+    imageFailures: 0,
+  };
   const fvResult = await supabase.from("field_values").select("field, origin, source_id, failed_attempts").eq("pattern_id", pattern.id);
   fail("read field provenance", fvResult.error);
   const fvs = new Map(((fvResult.data ?? []) as FieldValue[]).map((f) => [f.field, f]));
@@ -236,9 +245,11 @@ export async function applyLookup(
     outcome.fieldsFilled = Object.keys(changes).length;
   }
 
-  if (product.coverUrl) outcome.cover = await storeImage(supabase, fetcher, ownerId, pattern.id, "cover", product.coverUrl, sourceId, fvs);
-  if (product.lineDrawingUrl) {
-    outcome.lineDrawing = await storeImage(supabase, fetcher, ownerId, pattern.id, "line_drawing", product.lineDrawingUrl, sourceId, fvs);
+  for (const [role, url] of [["cover", product.coverUrl], ["line_drawing", product.lineDrawingUrl]] as const) {
+    if (!url) continue;
+    const stored = await storeImage(supabase, fetcher, ownerId, pattern.id, role, url, sourceId, fvs);
+    if (stored === "failed") outcome.imageFailures += 1;
+    if (stored === "stored") outcome[role === "cover" ? "cover" : "lineDrawing"] = true;
   }
   return outcome;
 }

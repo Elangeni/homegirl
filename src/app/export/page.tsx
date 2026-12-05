@@ -1,15 +1,51 @@
 import type { Metadata } from "next";
-import { Placeholder } from "../_components/Placeholder";
+import { EXPORT_TABLES } from "@/lib/export/tables";
+import { PageContent } from "@/ui/PageContent";
+import { PageHeader } from "@/ui/PageHeader";
+import { SystemBar } from "@/ui/SystemBar";
+import styles from "./page.module.css";
 
 export const metadata: Metadata = { title: "Data export" };
 
+const DOWNLOADS = [
+  {
+    what: "json",
+    label: "Everything as JSON",
+    detail: "One file with every table, including where each value came from.",
+  },
+  {
+    what: "csv",
+    label: "Everything as CSV",
+    detail: "A zip with one spreadsheet-ready file per table.",
+  },
+  {
+    what: "images",
+    label: "Images",
+    detail: "A zip of every stored pattern cover, line drawing and project photo. Pattern files aren’t stored, so they aren’t included.",
+  },
+] as const;
+
 export default function ExportPage() {
   return (
-    <Placeholder
-      context={"SYSTEM  /  EXPORT"}
-      eyebrow="02 / System"
-      title="Data export."
-      arrives="Download every table as CSV and JSON, plus a zip of your images. Export arrives once there’s a library to export (milestone 2)."
-    />
+    <>
+      <SystemBar />
+      <PageContent className={styles.page}>
+        <PageHeader eyebrow="System" title="Data export." />
+        <p className={styles.intro}>
+          Everything Homegirl keeps is yours to take. Downloads are made when you ask and aren’t stored anywhere.
+        </p>
+        <ul className={styles.list}>
+          {DOWNLOADS.map((d) => (
+            <li key={d.what} className={styles.item}>
+              <a href={`/export/download?what=${d.what}`} className={styles.link} download>
+                {d.label}
+              </a>
+              <span className={styles.detail}>{d.detail}</span>
+            </li>
+          ))}
+        </ul>
+        <p className={styles.detail}>Tables included: {EXPORT_TABLES.map((t) => t.name).join(", ")}.</p>
+      </PageContent>
+    </>
   );
 }

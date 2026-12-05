@@ -99,7 +99,7 @@
 
 .error {
   padding: 6px 10px;
-  background: var(--rose);
+  background: var(--accent-soft);
   font-size: var(--type-small-size);
   line-height: var(--type-small-line);
   color: var(--ink);

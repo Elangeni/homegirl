@@ -45,14 +45,14 @@ img {
   display: block;
 }
 
-/* Interaction standard: deep teal focus ring, shown for keyboard focus. */
+/* Interaction standard: charcoal focus ring, shown for keyboard focus. */
 :focus-visible {
   outline: var(--focus-ring);
   outline-offset: 2px;
 }
 
 ::selection {
-  background: var(--selection);
+  background: var(--surface);
 }
 
 /* Interaction standard: instant transitions for reduced motion. */

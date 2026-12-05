@@ -8,6 +8,6 @@
 }
 
 .action { color: var(--action); }
-.soft { color: var(--soft); }
+.soft { color: var(--muted); }
 .muted { color: var(--muted); }
 .inherit { color: inherit; }
