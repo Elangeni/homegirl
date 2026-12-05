@@ -19,6 +19,7 @@ export const EXPORT_TABLES: { name: string; order: string[] }[] = [
   { name: "jobs", order: ["id"] },
   { name: "review_items", order: ["id"] },
   { name: "enrichment_runs", order: ["id"] },
+  { name: "nightly_runs", order: ["id"] },
   { name: "preferences", order: ["key"] },
   { name: "projects", order: ["id"] },
   { name: "shopping_goals", order: ["id"] },

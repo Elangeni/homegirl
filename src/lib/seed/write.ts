@@ -9,7 +9,8 @@
  *   provenance or that a seed row supplied earlier. Manual values and values
  *   from other sources (enrichment) are never touched.
  *
- * Runs with the signed-in owner's client, so row-level security applies throughout.
+ * Runs with the signed-in owner's client (row-level security applies) or the job client;
+ * every read is scoped to ownerId either way.
  */
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -41,14 +42,21 @@ function check<T>(result: { data: T | null; error: { message: string } | null },
 }
 
 export function proposedHash(value: unknown) {
-  return createHash("sha256").update(JSON.stringify(value ?? null)).digest("hex");
+  return createHash("sha256")
+    .update(JSON.stringify(value ?? null))
+    .digest("hex");
 }
 
-/** Pattern columns the seed can supply, by provenance field name. */
-function patternColumns(p: PlannedPattern): Partial<Record<PatternField, string | null>> {
+export type WriteOptions = {
+  /** What kind of source the plan's sources are: seed CSV rows or emails. */
+  sourceKind?: "seed_csv_row" | "email";
+};
+
+/** Pattern columns the source can supply, by provenance field name. */
+function patternColumns(p: PlannedPattern, craft: string): Partial<Record<PatternField, string | null>> {
   return {
     name: p.name,
-    craft: "sewing",
+    craft,
     pattern_number: p.patternNumber,
     category: p.category,
     audience: p.audience,
@@ -56,7 +64,12 @@ function patternColumns(p: PlannedPattern): Partial<Record<PatternField, string 
   };
 }
 
-export async function writeSeedImport(supabase: SupabaseClient, ownerId: string, plan: ImportPlan): Promise<ImportSummary> {
+export async function writeSeedImport(
+  supabase: SupabaseClient,
+  ownerId: string,
+  plan: ImportPlan,
+  { sourceKind = "seed_csv_row" }: WriteOptions = {},
+): Promise<ImportSummary> {
   if (plan.problems.length) throw new Error("This plan has problems and can't be imported.");
   const summary: ImportSummary = {
     rows: plan.sources.length,
@@ -75,7 +88,7 @@ export async function writeSeedImport(supabase: SupabaseClient, ownerId: string,
       await supabase.from("sources").upsert(
         batch.map((s) => ({
           owner_id: ownerId,
-          kind: "seed_csv_row",
+          kind: sourceKind,
           external_id: s.externalId,
           reference: s.reference,
           notes: s.notes,
@@ -88,21 +101,30 @@ export async function writeSeedImport(supabase: SupabaseClient, ownerId: string,
     );
   }
   const seedSources = check<{ id: string; external_id: string }[]>(
-    await supabase.from("sources").select("id, external_id").eq("kind", "seed_csv_row"),
-    "read the seed rows",
+    await supabase.from("sources").select("id, external_id").eq("owner_id", ownerId).eq("kind", sourceKind),
+    "read the sources",
   );
   const seedSourceIds = new Set(seedSources.map((s) => s.id));
   const sourceId = new Map(seedSources.map((s) => [s.external_id, s.id]));
 
   // 2. Designers: matched on normalized name or any alias.
   const designerId = new Map<string, string>();
+  const designerCrafts = new Map<string, string[]>();
   const loadDesigners = async () => {
-    const rows = check<{ id: string; normalized_name: string; aliases: string[] }[]>(
-      await supabase.from("designers").select("id, normalized_name, aliases"),
+    const rows = check<
+      {
+        id: string;
+        normalized_name: string;
+        aliases: string[];
+        crafts: string[] | null;
+      }[]
+    >(
+      await supabase.from("designers").select("id, normalized_name, aliases, crafts").eq("owner_id", ownerId),
       "read designers",
     );
     for (const d of rows) {
       designerId.set(d.normalized_name, d.id);
+      designerCrafts.set(d.id, d.crafts ?? []);
       for (const alias of d.aliases) {
         const key = normalizeKey(alias);
         if (key && !designerId.has(key)) designerId.set(key, d.id);
@@ -116,7 +138,17 @@ export async function writeSeedImport(supabase: SupabaseClient, ownerId: string,
       await supabase
         .from("designers")
         .upsert(
-          newDesigners.map((d) => ({ owner_id: ownerId, name: d.name, aliases: [d.name], crafts: ["sewing"] })),
+          newDesigners.map((d) => {
+            const stated = [
+              ...new Set(plan.patterns.filter((p) => p.designerKey === d.key && p.craft).map((p) => p.craft!)),
+            ];
+            return {
+              owner_id: ownerId,
+              name: d.name,
+              aliases: [d.name],
+              crafts: stated.length ? stated : ["sewing"],
+            };
+          }),
           { onConflict: "owner_id,normalized_name", ignoreDuplicates: true },
         )
         .select("id"),
@@ -130,11 +162,12 @@ export async function writeSeedImport(supabase: SupabaseClient, ownerId: string,
   const existing = check<Row[]>(
     await supabase
       .from("patterns")
-      .select("id, designer_id, normalized_name, pattern_number, name, craft, category, audience, size_range"),
+      .select("id, designer_id, normalized_name, pattern_number, name, craft, category, audience, size_range")
+      .eq("owner_id", ownerId),
     "read patterns",
   );
   const aliases = check<{ pattern_id: string; designer_id: string; normalized_alias: string }[]>(
-    await supabase.from("pattern_aliases").select("pattern_id, designer_id, normalized_alias"),
+    await supabase.from("pattern_aliases").select("pattern_id, designer_id, normalized_alias").eq("owner_id", ownerId),
     "read pattern aliases",
   );
   const byNumber = new Map<string, Row>();
@@ -150,6 +183,13 @@ export async function writeSeedImport(supabase: SupabaseClient, ownerId: string,
     if (p) byName.set(`${a.designer_id}:${a.normalized_alias}`, p);
   }
 
+  // Craft: stated by the source, else the designer's only craft, else sewing (the library's default).
+  const craftFor = (p: PlannedPattern, dId: string) => {
+    if (p.craft) return p.craft;
+    const crafts = designerCrafts.get(dId) ?? [];
+    return crafts.length === 1 ? crafts[0] : "sewing";
+  };
+
   const patternId = new Map<string, string>(); // plan key → id
   const toInsert: { plan: PlannedPattern; row: Row }[] = [];
   const matched: { plan: PlannedPattern; row: Row }[] = [];
@@ -164,7 +204,14 @@ export async function writeSeedImport(supabase: SupabaseClient, ownerId: string,
       matched.push({ plan: p, row: hit });
       patternId.set(p.key, hit.id as string);
     } else {
-      toInsert.push({ plan: p, row: { owner_id: ownerId, designer_id: dId, ...patternColumns(p) } });
+      toInsert.push({
+        plan: p,
+        row: {
+          owner_id: ownerId,
+          designer_id: dId,
+          ...patternColumns(p, craftFor(p, dId)),
+        },
+      });
     }
   }
 
@@ -173,7 +220,14 @@ export async function writeSeedImport(supabase: SupabaseClient, ownerId: string,
     for (const field of fields) {
       const source = p.fieldSources[field];
       if (!source) continue;
-      fieldValues.push({ owner_id: ownerId, pattern_id: id, field, origin: "source", source_id: sourceId.get(source), confidence: null });
+      fieldValues.push({
+        owner_id: ownerId,
+        pattern_id: id,
+        field,
+        origin: "source",
+        source_id: sourceId.get(source),
+        confidence: null,
+      });
     }
   };
 
@@ -183,7 +237,10 @@ export async function writeSeedImport(supabase: SupabaseClient, ownerId: string,
         .from("patterns")
         .upsert(
           batch.map((b) => b.row),
-          { onConflict: "owner_id,designer_id,normalized_name", ignoreDuplicates: true },
+          {
+            onConflict: "owner_id,designer_id,normalized_name",
+            ignoreDuplicates: true,
+          },
         )
         .select("id, designer_id, normalized_name"),
       "save patterns",
@@ -201,11 +258,20 @@ export async function writeSeedImport(supabase: SupabaseClient, ownerId: string,
   // Existing patterns: refresh only fields that are blank-without-provenance or seed-owned.
   if (matched.length) {
     const ids = matched.map((m) => m.row.id as string);
-    const fv: { pattern_id: string; field: string; origin: string; source_id: string | null }[] = [];
+    const fv: {
+      pattern_id: string;
+      field: string;
+      origin: string;
+      source_id: string | null;
+    }[] = [];
     for (const batch of chunks(ids)) {
       fv.push(
         ...check<typeof fv>(
-          await supabase.from("field_values").select("pattern_id, field, origin, source_id").in("pattern_id", batch),
+          await supabase
+            .from("field_values")
+            .select("pattern_id, field, origin, source_id")
+            .eq("owner_id", ownerId)
+            .in("pattern_id", batch),
           "read field provenance",
         ),
       );
@@ -215,7 +281,11 @@ export async function writeSeedImport(supabase: SupabaseClient, ownerId: string,
       const id = row.id as string;
       const changes: Row = {};
       const changedFields: PatternField[] = [];
-      for (const [field, value] of Object.entries(patternColumns(p)) as [PatternField, string | null][]) {
+      for (const [field, value] of Object.entries(patternColumns(p, craftFor(p, row.designer_id as string))) as [
+        PatternField,
+        string | null,
+      ][]) {
+        if (field === "craft" && !p.fieldSources.craft) continue; // only a stated craft replaces one
         if (value == null || row[field] === value) continue;
         const prior = fvByKey.get(`${id}:${field}`);
         const seedOwned = prior?.origin === "source" && prior.source_id != null && seedSourceIds.has(prior.source_id);
@@ -249,15 +319,50 @@ export async function writeSeedImport(supabase: SupabaseClient, ownerId: string,
   );
   for (const batch of chunks(aliasRows)) {
     check(
-      await supabase
-        .from("pattern_aliases")
-        .upsert(batch, { onConflict: "owner_id,designer_id,normalized_alias", ignoreDuplicates: true }),
+      await supabase.from("pattern_aliases").upsert(batch, {
+        onConflict: "owner_id,designer_id,normalized_alias",
+        ignoreDuplicates: true,
+      }),
       "save pattern aliases",
     );
   }
 
-  // 4. Acquisitions: one per seed row, keyed by source + line item.
-  for (const batch of chunks(plan.acquisitions)) {
+  // 4. Acquisitions: one per seed row or receipt line, keyed by source + line item.
+  // The same order can reach us twice through different sources (a re-forwarded
+  // receipt, Takeout); a line already held under its seller + order number is reused.
+  const orderLine = (seller: string, order: string, line: string) => `${normalizeKey(seller)}|${order}|${line}`;
+  const heldOrderLines = new Map<string, string>();
+  const orderNumbers = [
+    ...new Set(plan.acquisitions.flatMap((a) => (a.seller && a.orderNumber ? [a.orderNumber] : []))),
+  ];
+  for (const batch of chunks(orderNumbers)) {
+    const rows = check<
+      {
+        id: string;
+        seller: string;
+        order_number: string;
+        line_item_key: string;
+      }[]
+    >(
+      await supabase
+        .from("acquisitions")
+        .select("id, seller, order_number, line_item_key")
+        .eq("owner_id", ownerId)
+        .in("order_number", batch)
+        .not("seller", "is", null),
+      "read orders",
+    );
+    for (const r of rows) heldOrderLines.set(orderLine(r.seller, r.order_number, r.line_item_key), r.id);
+  }
+  type AcqRef = {
+    sourceExternalId: string;
+    lineItemKey: string;
+    seller?: string | null;
+    orderNumber?: string | null;
+  };
+  const heldElsewhere = (a: AcqRef) =>
+    a.seller && a.orderNumber ? heldOrderLines.get(orderLine(a.seller, a.orderNumber, a.lineItemKey)) : undefined;
+  for (const batch of chunks(plan.acquisitions.filter((a) => !heldElsewhere(a)))) {
     const inserted = check<Row[]>(
       await supabase
         .from("acquisitions")
@@ -272,9 +377,15 @@ export async function writeSeedImport(supabase: SupabaseClient, ownerId: string,
             method: a.method,
             collection: a.collection,
             price: a.price,
+            seller: a.seller ?? null,
+            order_number: a.orderNumber ?? null,
+            currency: a.currency ?? null,
             contents_status: a.contentsStatus,
           })),
-          { onConflict: "owner_id,source_id,line_item_key", ignoreDuplicates: true },
+          {
+            onConflict: "owner_id,source_id,line_item_key",
+            ignoreDuplicates: true,
+          },
         )
         .select("id"),
       "save acquisitions",
@@ -284,13 +395,17 @@ export async function writeSeedImport(supabase: SupabaseClient, ownerId: string,
   const acquisitionId = new Map<string, string>();
   for (const batch of chunks([...sourceId.values()])) {
     const rows = check<{ id: string; source_id: string; line_item_key: string }[]>(
-      await supabase.from("acquisitions").select("id, source_id, line_item_key").in("source_id", batch),
+      await supabase
+        .from("acquisitions")
+        .select("id, source_id, line_item_key")
+        .eq("owner_id", ownerId)
+        .in("source_id", batch),
       "read acquisitions",
     );
     for (const r of rows) acquisitionId.set(`${r.source_id}|${r.line_item_key}`, r.id);
   }
-  const acqId = (sourceExternalId: string, lineItemKey: string) =>
-    acquisitionId.get(`${sourceId.get(sourceExternalId)}|${lineItemKey}`);
+  const acqId = (a: AcqRef) =>
+    acquisitionId.get(`${sourceId.get(a.sourceExternalId)}|${a.lineItemKey}`) ?? heldElsewhere(a);
 
   // 5. Copies: each format of a pattern, tied to the acquisition that gave it.
   const copyRows = plan.acquisitions.flatMap((a) =>
@@ -298,7 +413,7 @@ export async function writeSeedImport(supabase: SupabaseClient, ownerId: string,
       ? a.formats.map((format) => ({
           owner_id: ownerId,
           pattern_id: patternId.get(a.patternKey!),
-          acquisition_id: acqId(a.sourceExternalId, a.lineItemKey),
+          acquisition_id: acqId(a),
           format,
         }))
       : [],
@@ -307,21 +422,26 @@ export async function writeSeedImport(supabase: SupabaseClient, ownerId: string,
     const inserted = check<Row[]>(
       await supabase
         .from("copies")
-        .upsert(batch, { onConflict: "pattern_id,acquisition_id,format", ignoreDuplicates: true })
+        .upsert(batch, {
+          onConflict: "pattern_id,acquisition_id,format",
+          ignoreDuplicates: true,
+        })
         .select("id"),
       "save copies",
     );
     summary.newCopies += inserted.length;
   }
 
+  const acqRefFor = (t: AcqRef) =>
+    acqId(
+      plan.acquisitions.find((a) => a.sourceExternalId === t.sourceExternalId && a.lineItemKey === t.lineItemKey) ?? t,
+    );
+
   // 6. Review items: keyed by record + field + proposed value, so a re-run never asks twice.
   const reviewRows = plan.reviews.map((r) => ({
     owner_id: ownerId,
     record_kind: r.target.kind,
-    record_id:
-      r.target.kind === "pattern"
-        ? patternId.get(r.target.patternKey)
-        : acqId(r.target.sourceExternalId, r.target.lineItemKey),
+    record_id: r.target.kind === "pattern" ? patternId.get(r.target.patternKey) : acqRefFor(r.target),
     field: r.field,
     proposed_value: r.proposedValue,
     proposed_hash: proposedHash(r.proposedValue),
@@ -332,7 +452,10 @@ export async function writeSeedImport(supabase: SupabaseClient, ownerId: string,
     const inserted = check<Row[]>(
       await supabase
         .from("review_items")
-        .upsert(batch, { onConflict: "owner_id,record_kind,record_id,field,proposed_hash", ignoreDuplicates: true })
+        .upsert(batch, {
+          onConflict: "owner_id,record_kind,record_id,field,proposed_hash",
+          ignoreDuplicates: true,
+        })
         .select("id"),
       "save review items",
     );
