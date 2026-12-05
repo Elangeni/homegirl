@@ -1,9 +1,10 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 import type { Project } from "@/lib/projects/data";
 import { PROJECT_CRAFTS, STATUSES } from "@/lib/projects/model";
 import { Button } from "@/ui/Button";
+import { celebrate } from "@/ui/Celebration";
 import { archiveProject, saveProject, type FormState } from "../actions";
 import styles from "./project.module.css";
 
@@ -12,6 +13,9 @@ type Props = { project: Project; patterns: { id: string; name: string; designer:
 /** Every field of a project on one form; nothing here measures progress. */
 export function ProjectForm({ project, patterns }: Props) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveProject.bind(null, project.id), { status: "idle" });
+  useEffect(() => {
+    if (state.status === "saved" && state.celebrate) celebrate(state.celebrate);
+  }, [state]);
   return (
     <form action={action} className={styles.form}>
       <label className={styles.field}>

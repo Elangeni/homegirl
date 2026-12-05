@@ -98,6 +98,10 @@ const SECRET_RULES: { kind: string; pattern: RegExp; allow?: (match: string) => 
     allow: (m) =>
       SAFE_EMAIL_DOMAINS.test(m) ||
       /^noreply@(?:anthropic\.com|github\.com)$/i.test(m) ||
+      // Gmail's public forwarding-confirmation sender, matched by the intake parser.
+      /^forwarding-noreply@google\.com$/i.test(m) ||
+      // Resend's public test sender, the alert's fallback "from".
+      /^onboarding@resend\.dev$/i.test(m) ||
       /@users\.noreply\.github\.com$/i.test(m) ||
       // npm package names and image paths like "pkg@1.2.3" or "icon@2x.png" aren't addresses.
       /@\d/.test(m) ||

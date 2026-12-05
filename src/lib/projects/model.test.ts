@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { goalKey, goalProgress, parseGoalSlots } from "./model";
+import { celebrationFor, goalKey, goalProgress, parseGoalSlots } from "./model";
 
 describe("shopping goal slots", () => {
   it("reads one slot per line, with alternatives, crafts and statuses", () => {
@@ -56,5 +56,32 @@ describe("shopping goal progress", () => {
 
   it("keys goals by name", () => {
     expect(goalKey("Fabric & yarn: 60% of my backlog")).toBe("fabric-yarn-60-of-my-backlog");
+  });
+});
+
+describe("celebrationFor", () => {
+  const goal = (completed: number, required = 9, closedAt: string | null = null) => ({
+    id: "g1",
+    name: "Backlog",
+    closedAt,
+    progress: { total: 15, required, completed, remaining: Math.max(0, required - completed), reached: completed >= required },
+  });
+
+  it("celebrates a newly satisfied slot", () => {
+    expect(celebrationFor([goal(1)], [goal(2)])).toEqual({ kind: "slot", goalName: "Backlog", completed: 2, required: 9 });
+  });
+
+  it("celebrates more when the goal is reached", () => {
+    expect(celebrationFor([goal(8)], [goal(9)])).toEqual({ kind: "goal", goalName: "Backlog", completed: 9, required: 9 });
+  });
+
+  it("stays quiet when nothing in a goal changed (second alternative, unrelated project, reopening)", () => {
+    expect(celebrationFor([goal(3)], [goal(3)])).toBeNull();
+    expect(celebrationFor([goal(3)], [goal(2)])).toBeNull();
+  });
+
+  it("doesn't celebrate again past the goal, or for a closed goal", () => {
+    expect(celebrationFor([goal(9)], [goal(10)])).toEqual({ kind: "slot", goalName: "Backlog", completed: 9, required: 9 });
+    expect(celebrationFor([goal(1, 9, "2026-01-01")], [goal(2, 9, "2026-01-01")])).toBeNull();
   });
 });

@@ -1,0 +1,9 @@
+{
+  "messageId": "synthetic-gmail-1@example.com",
+  "from": "forwarding-noreply@google.com",
+  "fromName": "Gmail Team",
+  "subject": "(#123456789) Gmail Forwarding Confirmation - Receive Mail from owner@example.com",
+  "receivedAt": "2026-12-04T18:00:00.000Z",
+  "text": "owner@example.com has requested to automatically forward mail to your email address.\nConfirmation code: 123456789\n\nTo allow owner@example.com to automatically forward mail to your address, please click the link below to confirm the request:\n\nhttps://mail-settings.google.com/mail/vf-EXAMPLE-PLACEHOLDER\n",
+  "html": null
+}

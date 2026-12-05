@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { requireOwner } from "@/lib/auth";
 import { enrichmentStatus } from "@/lib/enrich/status";
+import { intakeStatus } from "@/lib/intake/status";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { Notice } from "@/ui/Notice";
 import { BackLink } from "@/ui/BackLink";
@@ -96,6 +97,96 @@ async function EnrichmentStatusPanel() {
   );
 }
 
+async function IntakePanel() {
+  const status = await intakeStatus();
+  if (!status) return null;
+  const { address, configured, recognized, received, read, waiting, failed, unreadable, forwarding, lastNightly } = status;
+  const ready = Boolean(address && configured.webhook && configured.api);
+  const stats: [string, number, string][] = [
+    ["Emails received", received, "since setup"],
+    ["Receipts read", read, "added to the library"],
+    ["Waiting", waiting, "next run"],
+    ["Unreadable", unreadable.length, "no parser yet"],
+    ["Failed", failed, "retried with backoff"],
+  ];
+  const nightly = lastNightly
+    ? lastNightly.status === "failed"
+      ? `The nightly run on ${when(lastNightly.started_at)} failed: ${lastNightly.error ?? "unknown error"}.`
+      : lastNightly.status === "running"
+        ? `The nightly run started ${when(lastNightly.started_at)} and is running or stopped early.`
+        : `Last nightly run: ${when(lastNightly.finished_at ?? lastNightly.started_at)}.`
+    : "The nightly run hasn’t happened yet.";
+  return (
+    <div className={styles.status}>
+      {ready ? (
+        <p className={styles.text}>
+          Forwarding address: <strong>{address}</strong>. A Gmail filter sends pattern receipts here.
+        </p>
+      ) : (
+        <Notice tone="delayed" tag="Setup needed" title="Live intake isn’t connected yet">
+          Still to set in Vercel:{" "}
+          {[
+            !address && "the forwarding address (HOMEGIRL_INBOUND_ADDRESS)",
+            !configured.webhook && "the webhook secret (RESEND_WEBHOOK_SECRET)",
+            !configured.api && "the Resend API key (RESEND_API_KEY)",
+          ]
+            .filter(Boolean)
+            .join(", ")}
+          . See docs/setup.md, “Live intake”.
+        </Notice>
+      )}
+      {forwarding ? (
+        <Notice tag="Confirm forwarding" title="Gmail asked to confirm forwarding">
+          {forwarding.confirmUrl ? (
+            <>
+              <a href={forwarding.confirmUrl} rel="noreferrer noopener" target="_blank">
+                Open Gmail’s confirmation link
+              </a>
+              {forwarding.code ? " or enter " : "."}
+            </>
+          ) : (
+            "Enter "
+          )}
+          {forwarding.code ? (
+            <>
+              the code <strong>{forwarding.code}</strong> in Gmail’s forwarding settings.
+            </>
+          ) : null}
+        </Notice>
+      ) : null}
+      <dl className={styles.stats}>
+        {stats.map(([label, value, note]) => (
+          <div key={label} className={styles.stat}>
+            <dt>{label}</dt>
+            <dd>
+              <span className={styles.statValue}>{value}</span> <span className={styles.statNote}>{note}</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className={styles.text}>
+        {nightly} Recognized: {recognized.map((r) => r.description).join("; ")}.
+      </p>
+      {unreadable.length ? (
+        <details className={styles.runs}>
+          <summary>Unreadable emails</summary>
+          <ul className={styles.runList}>
+            {unreadable.map((u) => (
+              <li key={u.id}>
+                {u.receivedAt ? `${when(u.receivedAt)} · ` : ""}
+                {u.from ?? "unknown sender"} · {u.subject || "(no subject)"}
+              </li>
+            ))}
+          </ul>
+          <p className={styles.text}>
+            Each one becomes a sanitized test fixture so a parser can learn its layout; nothing is guessed meanwhile.
+          </p>
+        </details>
+      ) : null}
+    </div>
+  );
+}
+
 export default function SourcesPage() {
   return (
     <>
@@ -130,10 +221,18 @@ export default function SourcesPage() {
             </Suspense>
             <EnrichPanel />
           </section>
-          <Notice tag="Not built yet" title="Live intake">
-            Your forwarding address, recognized shops, the last nightly run and unreadable receipts will show here once
-            live intake is set up (milestone 4).
-          </Notice>
+          <section className={styles.section} aria-labelledby="intake-heading">
+            <h2 id="intake-heading" className={styles.heading}>
+              Live intake
+            </h2>
+            <p className={styles.text}>
+              Pattern receipts forwarded from Gmail are read and filed into the library, usually within a minute and
+              always by the next morning. Only the receipt is kept, privately; pattern files stay where you bought them.
+            </p>
+            <Suspense fallback={<p className={styles.text}>&nbsp;</p>}>
+              <IntakePanel />
+            </Suspense>
+          </section>
         </div>
       </PageContent>
     </>

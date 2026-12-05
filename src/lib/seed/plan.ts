@@ -40,6 +40,8 @@ export type PlannedPattern = {
   category: string | null;
   audience: "adult" | "kids" | null;
   sizeRange: string | null;
+  /** Stated by the source; when absent the writer uses the designer's only craft, else sewing. */
+  craft?: "sewing" | "knitting" | "crochet";
   /** Every title this pattern was bought under, saved as alias keys for later matching. */
   aliases: string[];
   /** Which seed row supplied each field that has a value. */
@@ -55,6 +57,10 @@ export type PlannedAcquisition = {
   method: AcquisitionMethod;
   collection: string | null;
   price: number | null;
+  /** Who sold it and the order number, when a receipt says; the seed CSV has neither. */
+  seller?: string | null;
+  orderNumber?: string | null;
+  currency?: string | null;
   contentsStatus: "resolved" | "unidentified";
   /** The library entry this acquisition gave copies of; null while it awaits review. */
   patternKey: string | null;
@@ -238,6 +244,7 @@ export function planSeedImport(text: string, fileHash: string): ImportPlan {
         category,
         audience,
         sizeRange,
+        craft: "sewing",
         aliases: [],
         fieldSources: {},
       };

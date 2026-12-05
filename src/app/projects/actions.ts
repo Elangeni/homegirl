@@ -6,15 +6,20 @@ import { requireOwner } from "@/lib/auth";
 import {
   createGoal,
   createProject,
+  listGoals,
   setArchived,
   setGoalClosed,
   setProjectImage,
   updateProject,
   type Result,
 } from "@/lib/projects/data";
+import { celebrationFor, type Celebration } from "@/lib/projects/model";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-export type FormState = { status: "idle" } | { status: "saved"; note?: string } | { status: "error"; message: string };
+export type FormState =
+  | { status: "idle" }
+  | { status: "saved"; note?: string; celebrate?: Celebration }
+  | { status: "error"; message: string };
 
 async function withClient<T>(work: (supabase: NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>, ownerId: string) => Promise<Result<T>>) {
   const owner = await requireOwner();
@@ -27,10 +32,30 @@ async function withClient<T>(work: (supabase: NonNullable<Awaited<ReturnType<typ
   }
 }
 
-function state(result: Result<unknown>): FormState {
+function state(result: Result<unknown>, celebrate?: Celebration | null): FormState {
   if (!result.ok) return { status: "error", message: result.error };
   refresh();
-  return { status: "saved", note: result.note };
+  return { status: "saved", note: result.note, ...(celebrate ? { celebrate } : {}) };
+}
+
+type Client = NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>;
+
+/**
+ * Runs a status change and works out whether it's worth a celebration: goal progress
+ * is read before and after, and only a newly satisfied slot or goal counts.
+ */
+async function withCelebration<T>(
+  status: unknown,
+  work: (s: Client, ownerId: string) => Promise<Result<T>>,
+): Promise<{ result: Result<T>; celebrate: Celebration | null }> {
+  let celebrate: Celebration | null = null;
+  const result = await withClient(async (s, ownerId) => {
+    const before = status === "completed" ? await listGoals(s) : null;
+    const out = await work(s, ownerId);
+    if (out.ok && before) celebrate = celebrationFor(before, await listGoals(s));
+    return out;
+  });
+  return { result, celebrate };
 }
 
 /** Quick add from the list: name, craft and status. */
@@ -43,11 +68,12 @@ export async function addProject(_prev: FormState, formData: FormData): Promise<
 
 /** One-tap status change from the list. */
 export async function changeStatus(projectId: string, status: string): Promise<FormState> {
-  return state(await withClient((s) => updateProject(s, projectId, { status })));
+  const { result, celebrate } = await withCelebration(status, (s) => updateProject(s, projectId, { status }));
+  return state(result, celebrate);
 }
 
 export async function saveProject(projectId: string, _prev: FormState, formData: FormData): Promise<FormState> {
-  const result = await withClient(async (s, ownerId) => {
+  const { result, celebrate } = await withCelebration(formData.get("status"), async (s, ownerId) => {
     const saved = await updateProject(s, projectId, {
       name: formData.get("name"),
       craft: formData.get("craft"),
@@ -63,7 +89,7 @@ export async function saveProject(projectId: string, _prev: FormState, formData:
     }
     return saved;
   });
-  return state(result.ok ? { ok: true, note: "Saved." } : result);
+  return state(result.ok ? { ok: true, note: "Saved." } : result, celebrate);
 }
 
 export async function archiveProject(projectId: string, archived: boolean): Promise<FormState> {

@@ -2,6 +2,36 @@
 
 A running record of what landed, the decisions behind it, and what's blocked. Newest first.
 
+## December 2026, live intake and celebrations (branch `intake-and-celebrations`)
+
+### What landed
+
+| Area | What it does | How it was checked |
+| --- | --- | --- |
+| Celebrations | Completing a project that fills a shopping-goal slot shows a toast with confetti ("2 of 9 done"). Completing the last needed slot opens a "Goal reached" dialog with a fuller confetti rain. It compares open goals before and after the status change, and stores nothing. With reduced motion there is no confetti. The dialog focuses its button and closes with Escape. | 11 model tests (`celebrationFor`); both moments were checked in the browser at 1024×600. |
+| Receipt webhook | `POST /api/inbound/resend` verifies the Svix signature with a five-minute replay window before reading anything. It records the email as a source (keyed by Message-ID) with a `fetch` job, answers at once, then tries to process it. | 5 signature unit tests. On the local dev server, a correctly signed request was accepted; tampered, stale and wrongly signed requests got 401. |
+| Pipeline | Jobs run `fetch` (reads the full email from Resend's API and keeps it as JSON in the private `inbound-email` bucket) and then `parse`. Parsing is deterministic: a parser for Shopify order confirmations and one for Gmail's forwarding confirmation. A readable receipt goes through the same keyed writer as the seed import, now recording seller and order number, so the same order arriving twice is reused rather than doubled. Failed steps retry with backoff (1, 2, 4… hours, five tries). Unreadable emails are marked, not failed, and re-read when `PARSER_VERSION` rises. | 17 unit tests (parsers, plan, svix). 5 database tests against a local Supabase with a stand-in for Resend: a webhook firing twice gives one source; a receipt gives patterns and acquisitions; reprocessing changes nothing; the Gmail confirmation is noted; unknown mail is unreadable; a failed fetch is retried later. |
+| Nightly run | `/api/cron/nightly` replaces `/api/cron/enrich`. It processes intake first, then runs an enrichment batch, and logs to `nightly_runs`. If two nights in a row fail, it emails the owner once through Resend. | 4 unit tests for the alert rule. Not yet run on Vercel. |
+| Sources page | A Live intake section shows the setup still missing, the Gmail forwarding confirmation link and code (for a week), counts (received, read, waiting, unreadable, failed), the last nightly run, recognized senders, and unreadable emails (sender, subject and date only). | Checked in the browser with the synthetic receipts fed through the real pipeline locally. |
+| Writer | Every read in the import writer is now scoped to the owner, since the job client bypasses row-level security. Crafts come from the source when it states one. | Seed and intake tests. |
+
+### Blockers and manual steps
+
+1. **Resend setup** (`docs/setup.md` §7): account, receiving address, API key, `email.received` webhook and its secret, Gmail forwarding and filter. Then add `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET` and `HOMEGIRL_INBOUND_ADDRESS` in Vercel.
+2. **Apply the migration** `20261208000000_live_intake.sql` with `supabase db push`. It is additive.
+3. **Ravelry sync is blocked.** The API docs and the Developer Agreement are behind a Ravelry login, and the spec says to read the agreement before building. Next step: read the agreement, create a personal read-only key, and share the relevant docs pages (or paste them).
+4. **Historical import (milestone 5)** depends on the Ravelry sync and on parsers for real receipts. A Takeout `.mbox` import can reuse this pipeline (each message becomes an email source and a `parse` job) once real receipts have been seen.
+5. **Supabase plan.** The spec asks for Pro before relying on unattended intake (Free projects pause after a week without activity). That is a paid upgrade, so it's your call.
+
+### Known gaps
+
+- Parsers are proven only against synthetic fixtures written to match Shopify's default template. The first real receipts will show which layouts need parsers.
+- No model fallback for unreadable receipts. Claude Haiku would be paid API usage, so it waits for your approval.
+- The webhook uses the secret-key job client. A narrower insert-only role (source and job rows only) would better match "the narrowest role it needs".
+- Download links in receipts aren't turned into `resources` yet.
+- The fixture sanitizer writes `.eml`, while parser tests read JSON. Converting between them is manual.
+- The webhook relies on `soleOwnerId` and refuses if the project ever has more than one account.
+
 ## December 2026 overnight sprint (branch `overnight-sprint`)
 
 ### What landed

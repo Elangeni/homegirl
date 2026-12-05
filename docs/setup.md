@@ -60,7 +60,7 @@ npm run lint && npm run typecheck && npm test && npm run check:secrets && npm ru
    - `SUPABASE_SECRET_KEY`: Supabase → Project Settings → API keys → Secret key.
    - `CRON_SECRET`: any random string of at least 16 characters, for example from `openssl rand -hex 24`.
 
-   `vercel.json` schedules `/api/cron/enrich` daily at 10:00 UTC. Without these two variables the job refuses to run, and enrichment only happens when you press **Look up details** on Sources.
+   `vercel.json` schedules `/api/cron/nightly` daily at 10:00 UTC. It processes any queued intake emails, then runs a batch of enrichment, and records the run in `nightly_runs`. Without these two variables the job refuses to run, and enrichment only happens when you press **Look up details** on Sources.
 4. Every merge to `main` deploys. Pull requests get preview deployments.
 
 ## 4. After pulling new migrations
@@ -71,7 +71,7 @@ New tables arrive as migrations in `supabase/migrations/`. Apply them before (or
 supabase db push
 ```
 
-This is additive: it creates the enrichment run log, browsing preferences and Project Studio tables, and changes no existing rows.
+This is additive: it creates the enrichment run log, browsing preferences, Project Studio tables and the live intake pieces (the `nightly_runs` log and a private `inbound-email` bucket), and changes no existing rows.
 
 ## 5. First image backfill
 
@@ -94,7 +94,32 @@ Any of these works:
 
 The shopping goal's slots name people, so they stay out of this public repository. To set the goal up, open **Project Studio → Set up a shopping goal**. Paste one slot per line, with alternatives joined by ` OR `. Optionally add a craft in parentheses and a status in brackets, for example `Socks (knitting)` or `Tote (leatherwork) [completed]`. Setting up the same goal twice changes nothing.
 
-## 7. Devices
+## 7. Live intake (Resend + Gmail filter)
+
+Receipts reach Homegirl by a Gmail filter that forwards them to a Resend receiving address. Resend calls a signed webhook, and the app reads the email, files the patterns and keeps the receipt privately. The nightly run catches anything the webhook missed.
+
+1. **Resend account.** Sign up at [resend.com](https://resend.com) and stay on the free plan. Under **Receiving**, note your receiving address. Use an address on Resend's managed domain; a custom domain is out of scope for V1. Check that receiving is included in the plan you're on before relying on it.
+2. **API key.** Go to **Resend → API Keys** and create a key. Put it in Vercel as `RESEND_API_KEY` (Production).
+3. **Webhook.** Go to **Resend → Webhooks → Add webhook** and fill it in:
+   - URL: `https://<your-vercel-address>/api/inbound/resend`
+   - Event: `email.received`
+
+   Copy its signing secret into Vercel as `RESEND_WEBHOOK_SECRET`. The route rejects anything unsigned, wrongly signed, or more than five minutes old.
+4. **Address.** Put the receiving address into Vercel as `HOMEGIRL_INBOUND_ADDRESS`, so Sources can show it. Redeploy.
+5. **Gmail forwarding.** In Gmail, go to **Settings → Forwarding and POP/IMAP → Add a forwarding address** and enter the receiving address. Gmail sends a confirmation to that address. Homegirl reads it, and **Settings → Sources → Live intake** shows the confirmation link and code. Confirm it.
+6. **Gmail filter.** Create a filter for pattern receipts, for example from your pattern shops' addresses or with "order" in the subject. Choose **Forward it to** the receiving address. Only filtered mail is forwarded; nothing else leaves Gmail.
+7. **Failure alert (optional).** If the nightly run fails two nights in a row, Homegirl emails the account owner once. Without `HOMEGIRL_ALERT_FROM` set to a sender on a domain you've verified in Resend, Resend only delivers to the email address of your Resend account.
+
+**When a receipt can't be read,** it is listed under **Unreadable emails** on Sources (sender, subject and date only). Nothing is guessed. To teach Homegirl that layout:
+- Download the email (`.eml`) from Gmail.
+- Sanitize it into a fixture (see "Receipt fixtures" below).
+- Copy its HTML part into the JSON shape the parser tests read (see `fixtures/receipts/shopify/synthetic-default-template.json`). Turning `.eml` into JSON automatically isn't built yet.
+- Add a parser and a test that reads the fixture.
+- Raise `PARSER_VERSION` in `src/lib/intake/parsers/index.ts`.
+
+The next nightly run then re-reads every unreadable email.
+
+## 8. Devices
 
 - **Laptop and phone:** open the Vercel address and sign in once.
 - **Raspberry Pi:** see [pi-kiosk.md](pi-kiosk.md).
