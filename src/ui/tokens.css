@@ -1,28 +1,28 @@
 /*
  * Homegirl design tokens, from the Figma "Homegirl · Design system" frame.
- * Paper and ink do the everyday work. Cobalt (action) is for action;
- * fuchsia (accent) and goldenrod (signal) mark moments worth a closer look.
+ * Cream (paper) is the everyday canvas. Sea glass (selection) marks selected states,
+ * coral (signal) and blush (rose) add warmth, and deep teal (action) keeps actions readable.
  *
  * Figma letter-spacing values are percentages of font size; they're converted to em here.
  */
 :root {
   /* Core palette */
-  --paper: #f5f3ed;
+  --paper: #fcf9ea;
   --ink: #20211f;
-  --action: #233dc9;
-  --accent: #a72a59;
-  --signal: #eac84c;
+  --action: #285750;
+  --accent: #803b48;
+  --signal: #ffa4a4;
   --inverse: #181c1b;
   --white: #ffffff;
 
   /* Supporting */
   --muted: #575a52;
-  --rule: #cecfc4;
+  --rule: #ccc6b1;
   --soft: #b8bdb1;
-  --inset: #eceae1;
-  --selection: #e6e9fd;
-  --rose: #f3e2e8;
-  --amber: #f5edcd;
+  --inset: #f1eddb;
+  --selection: #badfdb;
+  --rose: #ffbdbd;
+  --amber: #f8e7cf;
 
   /* Families (set by next/font in the root layout) */
   --font-display: var(--font-space-grotesk), "Space Grotesk", system-ui, sans-serif;
