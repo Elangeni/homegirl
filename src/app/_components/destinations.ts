@@ -1,23 +1,14 @@
-// The shell's map: the apps and the system destinations every module shares.
+// The shell's map: the apps on the home screen, and the system utilities that live
+// inside Settings.
 
 export const apps = [
-  {
-    href: "/patterns",
-    name: "Pattern Library",
-    description: "Sewing, knitting & crochet patterns",
-    iconSrc: "/icons/app-pattern-library.svg",
-  },
-  {
-    href: "/projects",
-    name: "Project Studio",
-    description: "What you're making, and what's next",
-    iconSrc: "/icons/app-project-studio.svg",
-  },
+  { href: "/patterns", name: "Pattern Library", iconSrc: "/icons/apps/pattern-library.svg" },
+  { href: "/projects", name: "Project Studio", iconSrc: "/icons/apps/project-studio.svg" },
+  { href: "/settings", name: "Settings", iconSrc: "/icons/apps/settings.svg" },
 ];
 
-export const systemDestinations = [
-  { href: "/review", label: "Review imports", iconSrc: "/icons/review.svg" },
+export const settingsDestinations = [
   { href: "/sources", label: "Sources", iconSrc: "/icons/sources.svg" },
+  { href: "/review", label: "Review imports", iconSrc: "/icons/review.svg" },
   { href: "/export", label: "Data export", iconSrc: "/icons/export.svg" },
-  { href: "/settings", label: "Settings & account", iconSrc: "/icons/account.svg" },
 ];

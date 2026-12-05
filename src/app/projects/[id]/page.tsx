@@ -49,7 +49,7 @@ async function Detail({ params }: { params: PageProps<"/projects/[id]">["params"
 export default function ProjectPage(props: PageProps<"/projects/[id]">) {
   return (
     <>
-      <SystemBar current="projects" />
+      <SystemBar />
       <PageContent>
         <Link href="/projects" className={styles.back}>
           ← All projects

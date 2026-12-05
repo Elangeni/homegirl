@@ -1,0 +1,11 @@
+.back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: var(--target-min);
+  margin: -12px 0 -20px;
+  font-size: var(--type-small-size);
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

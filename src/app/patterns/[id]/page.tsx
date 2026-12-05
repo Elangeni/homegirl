@@ -185,7 +185,7 @@ async function Detail({ params }: { params: PageProps<"/patterns/[id]">["params"
 export default function PatternPage(props: PageProps<"/patterns/[id]">) {
   return (
     <>
-      <SystemBar current="patterns" />
+      <SystemBar />
       <PageContent>
         <Link href="/patterns" className={styles.back}>
           ← All patterns
