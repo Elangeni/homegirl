@@ -21,7 +21,7 @@ To connect your accounts, follow [docs/setup.md](docs/setup.md). For the Pi, see
 
 Milestone 2, **Import the seed catalog**, is built: upload the CSV on Sources. Each row is kept as a source; patterns, designers, acquisitions and copies are created with keyed upserts, so importing the same file again changes nothing. Bundles with unknown contents and truncated titles wait in Review imports.
 
-Next: **Enrich the backfill** (milestone 3).
+Milestone 3, **Enrich the backfill**, is in progress. On Sources, **Find covers and details** looks patterns up on the Big 4 catalog (by pattern number) and designers’ own sites, filling blank fields and saving covers privately. Shops that refuse automated requests are reported, not worked around.
 
 ## Develop
 
