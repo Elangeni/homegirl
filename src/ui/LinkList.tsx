@@ -3,7 +3,7 @@ import styles from "./LinkList.module.css";
 
 export type LinkListItem = { href: string; label: string; iconSrc: string };
 
-/** Ruled list of destinations, each with a leading icon and a cobalt arrow. */
+/** Ruled list of destinations, each with a leading icon and a deep teal arrow. */
 export function LinkList({ items, label }: { items: LinkListItem[]; label: string }) {
   return (
     <ul className={styles.list} aria-label={label}>

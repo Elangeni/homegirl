@@ -14,7 +14,7 @@ type MastheadProps = {
   className?: string;
 };
 
-/** The cobalt block that opens a screen. */
+/** The deep teal block that opens a screen. */
 export function Masthead({ edition, editionEnd, headline, lede, compact, className }: MastheadProps) {
   return (
     <section className={[styles.masthead, compact && styles.compact, className].filter(Boolean).join(" ")}>

@@ -16,7 +16,7 @@
   color: var(--ink);
 }
 
-.attention { background: var(--rose); }
+.attention { background: var(--rose); color: var(--ink); } /* muted on blush is 4.4:1, under 4.5:1 */
 .attention .tag { color: var(--accent); }
 .delayed { background: var(--amber); }
 .info { background: var(--selection); }
