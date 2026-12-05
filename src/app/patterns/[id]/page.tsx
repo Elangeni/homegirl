@@ -5,7 +5,6 @@ import { Suspense, type ReactNode } from "react";
 import { fieldsFor } from "@/lib/library/fields";
 import { getPattern, listEditChoices, type PatternDetail } from "@/lib/library/pattern";
 import { Eyebrow } from "@/ui/Eyebrow";
-import { LauncherLink } from "@/ui/LauncherLink";
 import { PageContent } from "@/ui/PageContent";
 import { PageHeader } from "@/ui/PageHeader";
 import { SystemBar } from "@/ui/SystemBar";
@@ -177,7 +176,7 @@ async function Detail({ params }: { params: PageProps<"/patterns/[id]">["params"
 export default function PatternPage(props: PageProps<"/patterns/[id]">) {
   return (
     <>
-      <SystemBar context={"PATTERN LIBRARY  /  PATTERN"} end={<LauncherLink />} />
+      <SystemBar current="patterns" />
       <PageContent>
         <Link href="/patterns" className={styles.back}>
           ← All patterns

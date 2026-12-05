@@ -12,13 +12,14 @@
 }
 
 .source {
-  background: var(--selection);
+  background: var(--surface);
 }
 
 .inferred {
-  background: var(--amber);
+  background: var(--inset);
+  border-style: dashed;
 }
 
 .manual {
-  background: var(--rose);
+  background: var(--accent-soft);
 }

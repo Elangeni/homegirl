@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Eyebrow } from "@/ui/Eyebrow";
 import { Masthead } from "@/ui/Masthead";
 import { PageContent } from "@/ui/PageContent";
 import { SystemBar } from "@/ui/SystemBar";
@@ -11,13 +10,13 @@ export const metadata: Metadata = { title: "Sign in" };
 export default function SignInPage() {
   return (
     <>
-      <SystemBar context={"PERSONAL SYSTEM  /  V1"} end={<Eyebrow tone="soft">Private access</Eyebrow>} />
+      <SystemBar signedOut />
       <PageContent className={styles.page}>
         <div className={styles.layout}>
           <Masthead
             compact
             className={styles.masthead}
-            edition="HOMEGIRL / PRIVATE SPACE"
+            edition="Private space"
             headline={
               <>
                 A place for

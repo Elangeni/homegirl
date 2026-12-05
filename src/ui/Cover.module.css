@@ -18,7 +18,7 @@
   display: flex;
   align-items: flex-end;
   padding: 10px;
-  background: var(--selection);
+  background: var(--surface);
 }
 
 .label {

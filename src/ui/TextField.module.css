@@ -28,7 +28,7 @@
   color: var(--muted);
 }
 
-/* Focused field: 2px deep teal border, as in the design. Padding absorbs the extra pixel. */
+/* Focused field: 2px charcoal border, as in the design. Padding absorbs the extra pixel. */
 .input:focus,
 .input:focus-visible {
   outline: none;

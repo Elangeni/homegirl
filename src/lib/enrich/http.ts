@@ -17,10 +17,14 @@ export class PoliteFetcher {
   private robots = new Map<string, Promise<RobotsRules>>();
   private lastRequest = new Map<string, number>();
 
-  constructor(
-    private readonly fetchImpl: typeof fetch = fetch,
-    private readonly gapMs = MIN_GAP_MS,
-  ) {}
+  private readonly fetchImpl: typeof fetch;
+  private readonly gapMs: number;
+
+  // Plain fields rather than parameter properties, so scripts can run this file with Node's type stripping.
+  constructor(fetchImpl: typeof fetch = fetch, gapMs = MIN_GAP_MS) {
+    this.fetchImpl = fetchImpl;
+    this.gapMs = gapMs;
+  }
 
   private async wait(host: string) {
     const last = this.lastRequest.get(host) ?? 0;

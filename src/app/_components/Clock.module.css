@@ -1,0 +1,32 @@
+.clock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.time {
+  display: flex;
+  align-items: baseline;
+  gap: 0.18em;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(64px, 14vh, 140px);
+  line-height: 1;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.period {
+  font-size: 0.32em;
+  letter-spacing: 0;
+}
+
+.date {
+  font-weight: 600;
+  font-size: clamp(16px, 2.6vh, 24px);
+  line-height: 1.3;
+  color: var(--ink);
+}

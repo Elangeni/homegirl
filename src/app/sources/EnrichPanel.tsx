@@ -9,7 +9,7 @@ import styles from "./page.module.css";
 
 type Totals = Omit<BatchSummary, "remaining">;
 const empty: Totals = {
-  processed: 0, matched: 0, suggested: 0, notFound: 0, fieldsFilled: 0, covers: 0, lineDrawings: 0, reviewItems: 0, blocked: {},
+  processed: 0, matched: 0, suggested: 0, notFound: 0, fieldsFilled: 0, covers: 0, lineDrawings: 0, imageFailures: 0, reviewItems: 0, blocked: {},
 };
 
 function add(a: Totals, b: BatchSummary): Totals {
@@ -21,6 +21,7 @@ function add(a: Totals, b: BatchSummary): Totals {
     fieldsFilled: a.fieldsFilled + b.fieldsFilled,
     covers: a.covers + b.covers,
     lineDrawings: a.lineDrawings + b.lineDrawings,
+    imageFailures: a.imageFailures + b.imageFailures,
     reviewItems: a.reviewItems + b.reviewItems,
     blocked: { ...a.blocked, ...b.blocked },
   };

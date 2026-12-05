@@ -21,7 +21,7 @@ export function AppTile({ href, name, description, iconSrc }: AppTileProps) {
         <span className={styles.description}>{description}</span>
       </span>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/icons/arrow-light.svg" width={18} height={18} alt="" />
+      <img src="/icons/arrow-action.svg" width={18} height={18} alt="" />
     </Link>
   );
 }

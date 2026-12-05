@@ -3,8 +3,15 @@
   align-items: center;
   gap: 14px;
   width: 100%;
-  padding: 18px 20px;
-  background: var(--inverse);
+  min-height: 88px;
+  padding: 16px 20px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-left: 6px solid var(--accent);
+}
+
+.tile:hover {
+  background: var(--inset);
 }
 
 .icon {
@@ -14,7 +21,7 @@
   flex-shrink: 0;
   width: 52px;
   height: 52px;
-  background: var(--action);
+  background: var(--surface);
 }
 
 .text {
@@ -31,11 +38,11 @@
   font-size: var(--type-title-size);
   line-height: var(--type-title-line);
   letter-spacing: var(--type-title-track);
-  color: var(--paper);
+  color: var(--ink);
 }
 
 .description {
   font-size: var(--type-small-size);
   line-height: var(--type-small-line);
-  color: var(--soft);
+  color: var(--muted);
 }

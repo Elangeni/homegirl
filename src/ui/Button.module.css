@@ -15,9 +15,17 @@
 }
 
 .primary {
-  background: var(--action);
-  border-color: var(--action);
-  color: var(--white);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.primary:hover {
+  border-color: var(--ink);
+}
+
+.quiet:hover {
+  background: var(--inset);
 }
 
 .quiet {

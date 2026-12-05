@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { requireOwner } from "@/lib/auth";
+import { enrichmentStatus } from "@/lib/enrich/status";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { LauncherLink } from "@/ui/LauncherLink";
 import { Notice } from "@/ui/Notice";
 import { PageContent } from "@/ui/PageContent";
 import { PageHeader } from "@/ui/PageHeader";
@@ -27,29 +27,80 @@ async function SeedRowCount() {
   );
 }
 
-async function Coverage() {
-  await requireOwner();
-  const supabase = await createSupabaseServerClient();
-  if (!supabase) return null;
-  const [patterns, covers, linked] = await Promise.all([
-    supabase.from("patterns").select("id", { count: "exact", head: true }),
-    supabase.from("assets").select("pattern_id").eq("role", "cover"),
-    supabase.from("patterns").select("id", { count: "exact", head: true }).not("product_url", "is", null),
-  ]);
-  const withCover = new Set((covers.data ?? []).map((a) => a.pattern_id)).size;
+const TRIGGER: Record<string, string> = { manual: "From this page", scheduled: "Daily schedule", backfill: "Backfill" };
+
+function when(iso: string) {
+  return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Los_Angeles" }).format(new Date(iso));
+}
+
+async function EnrichmentStatusPanel() {
+  const status = await enrichmentStatus();
+  if (!status) return null;
+  const { total, withCover, withLineDrawing, states, lastSuccess, lastScheduled, recent } = status;
+  const stats: [string, number, string][] = [
+    ["With a cover", withCover, `of ${total}`],
+    ["With a line drawing", withLineDrawing, `of ${total}`],
+    ["Waiting for lookup", states.due + states.retry_later, states.retry_later ? `${states.retry_later} retry tomorrow` : "next run"],
+    ["Waiting in review", states.in_review, "possible matches"],
+    ["Not found (gave up)", states.gave_up, "after 3 tries"],
+    ["No lookup for designer", states.unsupported, "add by hand"],
+  ];
+  const latestBlocked = recent.find((r) => Object.keys(r.blocked ?? {}).length)?.blocked ?? {};
   return (
-    <p className={styles.text}>
-      {withCover} of {patterns.count ?? 0} patterns have a cover; {linked.count ?? 0} are linked to the designer’s page.
-    </p>
+    <div className={styles.status}>
+      <dl className={styles.stats}>
+        {stats.map(([label, value, note]) => (
+          <div key={label} className={styles.stat}>
+            <dt>{label}</dt>
+            <dd>
+              <span className={styles.statValue}>{value}</span> <span className={styles.statNote}>{note}</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className={styles.text}>
+        {lastSuccess
+          ? `Last successful run: ${when(lastSuccess.finished_at ?? lastSuccess.started_at)} (${TRIGGER[lastSuccess.trigger] ?? lastSuccess.trigger}).`
+          : "Enrichment hasn’t run yet."}{" "}
+        {lastScheduled
+          ? `The daily schedule last ran ${when(lastScheduled.started_at)}.`
+          : "The daily schedule hasn’t run yet (it needs two settings in Vercel; see docs/setup.md)."}
+      </p>
+      {Object.keys(latestBlocked).length ? (
+        <Notice tone="delayed" tag="Site refused" title="Some shops refused automated requests">
+          {Object.entries(latestBlocked)
+            .map(([label, detail]) => `${label}: ${detail}`)
+            .join(" ")}{" "}
+          Their patterns are skipped until the next run; covers can be added by hand.
+        </Notice>
+      ) : null}
+      {recent.length ? (
+        <details className={styles.runs}>
+          <summary>Recent runs</summary>
+          <ul className={styles.runList}>
+            {recent.map((r) => (
+              <li key={r.id}>
+                {when(r.started_at)} · {TRIGGER[r.trigger] ?? r.trigger} ·{" "}
+                {r.status === "failed"
+                  ? `failed: ${r.error ?? "unknown error"}`
+                  : r.status === "running"
+                    ? "running or stopped early"
+                    : `${r.processed} looked up, ${r.matched} matched, ${r.covers} covers, ${r.not_found} not found${r.image_failures ? `, ${r.image_failures} images failed` : ""}`}
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+    </div>
   );
 }
 
 export default function SourcesPage() {
   return (
     <>
-      <SystemBar context={"SYSTEM  /  SOURCES"} end={<LauncherLink />} />
+      <SystemBar />
       <PageContent>
-        <PageHeader eyebrow="02 / System" title="Sources." />
+        <PageHeader eyebrow="System" title="Sources." />
         <div className={styles.body}>
           <section className={styles.section} aria-labelledby="seed-heading">
             <h2 id="seed-heading" className={styles.heading}>
@@ -70,10 +121,10 @@ export default function SourcesPage() {
             <p className={styles.text}>
               Looks each pattern up on its designer’s site or the Big 4 catalog, by pattern number or exact name. Exact
               matches fill blank fields and save the cover; near matches wait in Review imports. Your own edits are never
-              changed.
+              changed. It runs once a day on its own; the button runs it now.
             </p>
             <Suspense fallback={<p className={styles.text}>&nbsp;</p>}>
-              <Coverage />
+              <EnrichmentStatusPanel />
             </Suspense>
             <EnrichPanel />
           </section>

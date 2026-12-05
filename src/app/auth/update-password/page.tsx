@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Eyebrow } from "@/ui/Eyebrow";
 import { PageContent } from "@/ui/PageContent";
 import { SystemBar } from "@/ui/SystemBar";
 import { UpdatePasswordForm } from "./UpdatePasswordForm";
@@ -10,7 +9,7 @@ export const metadata: Metadata = { title: "New password" };
 export default function UpdatePasswordPage() {
   return (
     <>
-      <SystemBar context={"PERSONAL SYSTEM  /  V1"} end={<Eyebrow tone="soft">Private access</Eyebrow>} />
+      <SystemBar signedOut />
       <PageContent className={styles.page}>
         <section className={styles.credentials} aria-labelledby="password-title">
           <h1 id="password-title" className={styles.title}>

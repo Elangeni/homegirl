@@ -4,7 +4,6 @@ import { Suspense } from "react";
 import { listLibrary, searchLibrary, type LibraryEntry } from "@/lib/library/patterns";
 import { Button } from "@/ui/Button";
 import { Cover } from "@/ui/Cover";
-import { LauncherLink } from "@/ui/LauncherLink";
 import { Notice } from "@/ui/Notice";
 import { PageContent } from "@/ui/PageContent";
 import { PageHeader } from "@/ui/PageHeader";
@@ -70,7 +69,7 @@ async function Library({ searchParams }: { searchParams: PageProps<"/patterns">[
 export default function PatternLibraryPage(props: PageProps<"/patterns">) {
   return (
     <>
-      <SystemBar context={"PATTERN LIBRARY  /  INDEX 02"} end={<LauncherLink />} />
+      <SystemBar current="patterns" />
       <PageContent>
         <PageHeader eyebrow="Pattern Library" title="Your patterns." />
         <div className={styles.body}>
