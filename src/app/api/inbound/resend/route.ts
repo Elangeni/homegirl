@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { capFromEnv, modelCallFromEnv } from "@/lib/intake/fallback";
 import { processIntake, recordInbound, type ReceivedEvent } from "@/lib/intake/pipeline";
 import { verifySvix } from "@/lib/intake/svix";
 import { createSupabaseJobClient, soleOwnerId } from "@/lib/supabase/admin";
@@ -43,7 +44,13 @@ export async function POST(request: Request) {
   const sourceId = await recordInbound(supabase, ownerId, event.data);
 
   after(async () => {
-    await processIntake(supabase, ownerId, { budgetMs: 40_000, resendKey: process.env.RESEND_API_KEY, sourceIds: [sourceId] }).catch(
+    await processIntake(supabase, ownerId, {
+      budgetMs: 40_000,
+      resendKey: process.env.RESEND_API_KEY,
+      sourceIds: [sourceId],
+      modelCall: modelCallFromEnv(),
+      capUsd: capFromEnv(),
+    }).catch(
       () => undefined, // the nightly run retries
     );
   });

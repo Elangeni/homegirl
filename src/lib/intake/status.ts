@@ -1,6 +1,7 @@
 import "server-only";
 import { requireOwner } from "../auth";
 import { createSupabaseServerClient } from "../supabase/server";
+import { capFromEnv, FALLBACK_MODEL, monthSpend } from "./fallback";
 import { PARSERS } from "./parsers";
 import type { ParsedNote } from "./pipeline";
 
@@ -13,7 +14,13 @@ export type NightlyRow = {
   error: string | null;
 };
 
-export type IntakeEmail = { id: string; subject: string | null; from: string | null; receivedAt: string | null };
+export type IntakeEmail = {
+  id: string;
+  subject: string | null;
+  from: string | null;
+  receivedAt: string | null;
+  reason: string | null;
+};
 
 export type IntakeStatus = {
   /** The address the Gmail filter forwards to; set in the environment once Resend is set up. */
@@ -22,19 +29,23 @@ export type IntakeStatus = {
   recognized: { name: string; description: string }[];
   received: number;
   read: number;
+  /** Emails that weren't pattern purchases; forgotten, only counted. */
+  ignored: number;
   waiting: number;
   failed: number;
   unreadable: IntakeEmail[];
   /** The newest Gmail forwarding confirmation, while forwarding may still need confirming. */
   forwarding: { confirmUrl: string | null; code: string | null; receivedAt: string | null } | null;
   lastNightly: NightlyRow | null;
+  /** The model fallback: whether it's on, and this month's spend against its cap. */
+  model: { on: boolean; name: string; spentUsd: number; capUsd: number };
 };
 
 type SourceRow = { id: string; raw: { subject?: string | null; from?: string | null; received_at?: string | null; parsed?: ParsedNote } | null };
 
 /** What the Sources page shows about email intake. Subjects and senders only, never bodies. */
 export async function intakeStatus(): Promise<IntakeStatus | null> {
-  await requireOwner();
+  const owner = await requireOwner();
   const supabase = await createSupabaseServerClient();
   if (!supabase) return null;
   const [sources, jobs, nightly] = await Promise.all([
@@ -48,6 +59,7 @@ export async function intakeStatus(): Promise<IntakeStatus | null> {
     subject: r.raw?.subject ?? null,
     from: r.raw?.from ?? null,
     receivedAt: r.raw?.received_at ?? null,
+    reason: r.raw?.parsed?.kind === "unreadable" ? r.raw.parsed.reason : null,
   });
   const forwardingRow = rows.find((r) => r.raw?.parsed?.kind === "gmail_forwarding");
   const forwardingNote = forwardingRow?.raw?.parsed;
@@ -61,6 +73,7 @@ export async function intakeStatus(): Promise<IntakeStatus | null> {
     recognized: PARSERS.map((p) => ({ name: p.name, description: p.description })),
     received: rows.length,
     read: rows.filter((r) => r.raw?.parsed?.kind === "receipt").length,
+    ignored: rows.filter((r) => r.raw?.parsed?.kind === "ignored").length,
     waiting: pending.filter((j) => j.status === "pending").length,
     failed: pending.filter((j) => j.status === "failed").length,
     unreadable: rows.filter((r) => r.raw?.parsed?.kind === "unreadable").slice(0, 20).map(email),
@@ -69,5 +82,11 @@ export async function intakeStatus(): Promise<IntakeStatus | null> {
         ? { confirmUrl: forwardingNote.confirmUrl, code: forwardingNote.code, receivedAt: forwardingRow!.raw!.received_at ?? null }
         : null,
     lastNightly: ((nightly.data ?? [])[0] as NightlyRow | undefined) ?? null,
+    model: {
+      on: Boolean(process.env.ANTHROPIC_API_KEY?.trim()),
+      name: FALLBACK_MODEL,
+      spentUsd: await monthSpend(supabase, owner.id).catch(() => 0),
+      capUsd: capFromEnv(),
+    },
   };
 }

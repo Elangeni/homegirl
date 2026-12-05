@@ -100,13 +100,15 @@ async function EnrichmentStatusPanel() {
 async function IntakePanel() {
   const status = await intakeStatus();
   if (!status) return null;
-  const { address, configured, recognized, received, read, waiting, failed, unreadable, forwarding, lastNightly } = status;
+  const { address, configured, recognized, received, read, ignored, waiting, failed, unreadable, forwarding, lastNightly, model } =
+    status;
   const ready = Boolean(address && configured.webhook && configured.api);
   const stats: [string, number, string][] = [
     ["Emails received", received, "since setup"],
     ["Receipts read", read, "added to the library"],
+    ["Ignored", ignored, "not pattern purchases"],
     ["Waiting", waiting, "next run"],
-    ["Unreadable", unreadable.length, "no parser yet"],
+    ["Unreadable", unreadable.length, "not read yet"],
     ["Failed", failed, "retried with backoff"],
   ];
   const nightly = lastNightly
@@ -165,7 +167,11 @@ async function IntakePanel() {
         ))}
       </dl>
       <p className={styles.text}>
-        {nightly} Recognized: {recognized.map((r) => r.description).join("; ")}.
+        {nightly} Recognized: {recognized.map((r) => r.description).join("; ")}.{" "}
+        {model.on
+          ? `Anything else is read by Claude Haiku: US$${model.spentUsd.toFixed(2)} of US$${model.capUsd.toFixed(2)} used this month.`
+          : "Anything else waits under Unreadable until the Claude Haiku reader is set up (ANTHROPIC_API_KEY)."}{" "}
+        Emails that aren’t pattern purchases are deleted, and only counted.
       </p>
       {unreadable.length ? (
         <details className={styles.runs}>
@@ -175,6 +181,7 @@ async function IntakePanel() {
               <li key={u.id}>
                 {u.receivedAt ? `${when(u.receivedAt)} · ` : ""}
                 {u.from ?? "unknown sender"} · {u.subject || "(no subject)"}
+                {u.reason ? ` · ${u.reason}` : ""}
               </li>
             ))}
           </ul>

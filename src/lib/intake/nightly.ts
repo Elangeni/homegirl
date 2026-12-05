@@ -6,6 +6,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { recordedBatch } from "../enrich/run";
+import { capFromEnv, modelCallFromEnv } from "./fallback";
 import { processIntake, type IntakeSummary } from "./pipeline";
 
 export type RunRecord = {
@@ -63,6 +64,8 @@ export async function runNightly(
     summary.intake = await processIntake(supabase, ownerId, {
       budgetMs: Math.min(60_000, env.budgetMs / 3),
       resendKey: env.resendKey,
+      modelCall: modelCallFromEnv(),
+      capUsd: capFromEnv(),
     });
     if (summary.intake.failed)
       problems.push(`${summary.intake.failed} intake step(s) failed: ${summary.intake.errors.slice(0, 3).join("; ")}`);
