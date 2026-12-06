@@ -2,6 +2,23 @@
 
 A running record of what landed, the decisions behind it, and what's blocked. Newest first.
 
+## December 2026, Ravelry library sync (branch `ravelry-sync`)
+
+| Area | What it does | How it was checked |
+| --- | --- | --- |
+| Sync | Each night (and from **Sync Ravelry now** on Sources) it lists the whole Ravelry library, a few requests, and files only the items not yet kept as sources. It works in batches of 10 within a time budget, so a large first sync spreads over several runs. Each library item is a source (`ravelry`, `volume:<id>`). A single-pattern item gives one acquisition. A book, magazine or booklet gives one per pattern, with its title as the collection. If Ravelry doesn't list a book's patterns, it's flagged for review. Weaving and other crafts outside the library are skipped. Read-only: GET requests only, one per second. | 8 unit tests for the plan. 4 database tests with a stand-in Ravelry: waits when out of time, files the library, does nothing on a re-run, keeps a hand-edited description. |
+| Matching | Patterns are keyed by Ravelry pattern ID first, then the usual pattern number, aliases and designer + name. A pattern already in the library from a receipt gains its Ravelry ID instead of being duplicated. | Database test. |
+| Details | Description, category, sizes, yarn weight, yardage, gauge, and needle and hook sizes, as Ravelry states them, with the library item as their source. The Ravelry page becomes the pattern's product link, so the designer-site lookup leaves these patterns alone. No price; free patterns are filed as free and the rest as purchases. | Unit tests. |
+| Files and covers | PDF items get a `pattern_pdf` resource that links to the pattern's Ravelry page. Nothing is copied. The cover is the pattern page's lead photo, preferring one the designer uploaded, stored privately with its source URL. Existing covers and hand-chosen images are left alone. | Database test. |
+
+Not yet tried against the real Ravelry API from here: the keys are only in Vercel. The first **Sync Ravelry now** is that test.
+
+### Known gaps
+
+- If saving a cover fails after its item was filed, the cover isn't retried, because the item counts as done.
+- An item removed from Ravelry stays in Homegirl.
+- A Ravelry purchase and its receipt email only meet when the designer and name match. Receipts don't carry a Ravelry ID yet.
+
 ## December 2026, wording-based intake and the Claude Haiku reader (branch `haiku-receipt-reader`)
 
 The Gmail filter now matches pattern purchases by their wording, not by a list of shops, so a new seller needs no setup. Two things make that safe.

@@ -20,7 +20,18 @@ export type CopyFormat = "pdf" | "paper";
 export type ReleaseType = "single" | "bundle" | "subscription_release" | "serialized_release";
 export type AcquisitionMethod = "purchase" | "membership" | "free" | "gift";
 
-export type PatternField = "name" | "craft" | "designer" | "pattern_number" | "category" | "audience" | "size_range";
+export type PatternField =
+  | "name"
+  | "craft"
+  | "designer"
+  | "pattern_number"
+  | "category"
+  | "audience"
+  | "size_range"
+  | DetailField;
+
+/** Fields only some sources state (Ravelry, for now). Never guessed. */
+export type DetailField = "description" | "product_url" | "yarn_weight" | "yardage" | "needle_sizes" | "hook_sizes" | "gauge";
 
 export type PlannedSource = {
   externalId: string;
@@ -42,6 +53,10 @@ export type PlannedPattern = {
   sizeRange: string | null;
   /** Stated by the source; when absent the writer uses the designer's only craft, else sewing. */
   craft?: "sewing" | "knitting" | "crochet";
+  /** Ravelry's pattern ID: the strongest matching key when the source has one. */
+  ravelryPatternId?: number;
+  /** Description, yarn weight, gauge and so on, as the source states them. */
+  details?: Partial<Record<DetailField, string>>;
   /** Every title this pattern was bought under, saved as alias keys for later matching. */
   aliases: string[];
   /** Which seed row supplied each field that has a value. */
