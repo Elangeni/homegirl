@@ -107,8 +107,18 @@ Receipts reach Homegirl by a Gmail filter that forwards them to a Resend receivi
    Copy its signing secret into Vercel as `RESEND_WEBHOOK_SECRET`. The route rejects anything unsigned, wrongly signed, or more than five minutes old.
 4. **Address.** Put the receiving address into Vercel as `HOMEGIRL_INBOUND_ADDRESS`, so Sources can show it. Redeploy.
 5. **Gmail forwarding.** In Gmail, go to **Settings → Forwarding and POP/IMAP → Add a forwarding address** and enter the receiving address. Gmail sends a confirmation to that address. Homegirl reads it, and **Settings → Sources → Live intake** shows the confirmation link and code. Confirm it.
-6. **Gmail filter.** Create a filter for pattern receipts, for example from your pattern shops' addresses or with "order" in the subject. Choose **Forward it to** the receiving address. Only filtered mail is forwarded; nothing else leaves Gmail.
-7. **Failure alert (optional).** If the nightly run fails two nights in a row, Homegirl emails the account owner once. Without `HOMEGIRL_ALERT_FROM` set to a sender on a domain you've verified in Resend, Resend only delivers to the email address of your Resend account.
+6. **Gmail filter.** It catches pattern purchases by their wording rather than by shop, so new sellers need no setup. Create it with:
+   - **Has the words:** `(pattern OR patterns OR ravelry OR "pdf download" OR "digital download") (order OR receipt OR purchase OR invoice)`
+   - **Doesn't have:** `shipped OR delivered OR "out for delivery" OR tracking`
+   - Action: **Forward it to** the receiving address.
+
+   Only filtered mail is forwarded; nothing else leaves Gmail. A few ordinary receipts will slip through (a shirt with a "Pattern: Floral" option, say). Homegirl deletes those and only counts them (Sources shows "Ignored").
+7. **Claude Haiku reader (optional, paid).** Receipts from shops whose layout Homegirl doesn't recognize are read by Claude Haiku, which also decides whether an email is a pattern purchase at all. Without it, such receipts wait under Unreadable.
+   - Sign in at [console.anthropic.com](https://console.anthropic.com) (separate from claude.ai) and add a little prepaid credit. You can also set a spend limit there.
+   - Create an API key and add it in Vercel as `ANTHROPIC_API_KEY` (Production), then redeploy. Emails that were waiting are read on the next nightly run.
+   - Homegirl stops calling it once the month's spend reaches `HOMEGIRL_MODEL_MONTHLY_CAP_USD` (default US$1). A receipt costs well under a tenth of a cent. Each email is read at most once, and its reading is kept in `model_readings`.
+   - Whatever Haiku answers is checked against the email: an item, seller or order number that isn't in the email is dropped, never filled in.
+8. **Failure alert (optional).** If the nightly run fails two nights in a row, Homegirl emails the account owner once. Without `HOMEGIRL_ALERT_FROM` set to a sender on a domain you've verified in Resend, Resend only delivers to the email address of your Resend account.
 
 **When a receipt can't be read,** it is listed under **Unreadable emails** on Sources (sender, subject and date only). Nothing is guessed. To teach Homegirl that layout:
 - Download the email (`.eml`) from Gmail.

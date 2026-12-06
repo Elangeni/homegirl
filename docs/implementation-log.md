@@ -2,6 +2,16 @@
 
 A running record of what landed, the decisions behind it, and what's blocked. Newest first.
 
+## December 2026, wording-based intake and the Claude Haiku reader (branch `haiku-receipt-reader`)
+
+The Gmail filter now matches pattern purchases by their wording, not by a list of shops, so a new seller needs no setup. Two things make that safe.
+
+| Area | What it does | How it was checked |
+| --- | --- | --- |
+| Discarding | An email that isn't a pattern purchase is forgotten. That covers a parsed receipt whose every line is clearly something else, and an email the model calls "not a pattern purchase". Homegirl deletes its kept copy and clears the sender and subject, keeping only a note so the email isn't processed again. A product option such as "Pattern: Floral" doesn't count as a pattern. A line whose own words say pattern, PDF or download overrules the model, and the email stays unreadable rather than being discarded. | Unit tests. Database tests: the copy is deleted, sender and subject are cleared, nothing is filed, and a redelivery does nothing. |
+| Claude Haiku reader | Runs only when no deterministic parser recognizes the email. It uses `claude-haiku-5-5` with structured output, at low effort. Every value is checked against the email: titles, seller and order number that aren't in it are dropped. Formats come from the line's own words first. Readings are stored in `model_readings` (unique per email, purpose and prompt version), so an email is never paid for twice. Each call is recorded, even one that gave nothing usable. A monthly cap applies (`HOMEGIRL_MODEL_MONTHLY_CAP_USD`, default US$1). If the reader is off or the cap is reached, emails wait and are re-read once it's available. | 7 unit tests. 6 database tests with a stand-in model: waits while off, waits at the cap, reads and files once on, reuses the stored reading, forgets a clothing receipt, ignores a redelivery. **Not yet tested against the real API**: there was no Anthropic key on this machine. |
+| Sources | Adds an Ignored count, this month's model spend against the cap, and each unreadable email's reason. | Checked in the browser with local data. |
+
 ## December 2026, live intake and celebrations (branch `intake-and-celebrations`)
 
 ### What landed

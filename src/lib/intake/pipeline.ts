@@ -15,7 +15,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { normalizeKey } from "../keys";
 import { writeSeedImport } from "../seed/write";
 import { messageKey, parseFrom, type InboundMessage } from "./message";
+import { DEFAULT_MONTHLY_CAP_USD, readWithModel, receiptFromReading, type ModelCall } from "./fallback";
 import { classify, PARSER_VERSION } from "./parsers";
+import type { Classified, Receipt } from "./parsers/types";
 import { receiptPlan } from "./plan";
 
 export const INBOUND_BUCKET = "inbound-email";
@@ -33,22 +35,12 @@ export type ReceivedEvent = {
 };
 
 export type ParsedNote =
-  | {
-      kind: "receipt";
-      parser: string;
-      version: number;
-      seller: string;
-      lines: number;
-      patterns: number;
-    }
-  | {
-      kind: "gmail_forwarding";
-      version: number;
-      confirmUrl: string | null;
-      code: string | null;
-      forwarder: string | null;
-    }
-  | { kind: "unreadable"; version: number; reason: string };
+  | { kind: "receipt"; parser: string; version: number; seller: string; lines: number; patterns: number }
+  | { kind: "gmail_forwarding"; version: number; confirmUrl: string | null; code: string | null; forwarder: string | null }
+  /** Not a pattern purchase: the kept copy is deleted and only this note remains. */
+  | { kind: "ignored"; version: number; reason: string }
+  /** waiting: the model reader could read it later (it was off, or the month's budget was spent). */
+  | { kind: "unreadable"; version: number; reason: string; waiting?: boolean };
 
 type SourceRaw = {
   provider: "resend";
@@ -157,6 +149,9 @@ type StepContext = {
   ownerId: string;
   resendKey: string | undefined;
   fetcher?: typeof fetch;
+  /** The model fallback; null when it's off. */
+  modelCall: ModelCall | null;
+  capUsd: number;
 };
 
 async function runFetch(ctx: StepContext, source: { id: string; external_id: string; raw: SourceRaw }) {
@@ -192,57 +187,67 @@ export type ParseOutcome = {
   newAcquisitions: number;
 };
 
+async function fileReceipt(ctx: StepContext, externalId: string, receipt: Receipt) {
+  const designers = check<{ normalized_name: string; aliases: string[] }[]>(
+    await ctx.supabase.from("designers").select("normalized_name, aliases").eq("owner_id", ctx.ownerId),
+    "read designers",
+  );
+  const known = new Set(designers.flatMap((d) => [d.normalized_name, ...d.aliases.map((a) => normalizeKey(a) ?? "")]));
+  const plan = receiptPlan(externalId, receipt, known);
+  if (plan.problems.length) return { ok: false as const, reason: plan.problems.join(" ") };
+  const summary = await writeSeedImport(ctx.supabase, ctx.ownerId, plan, { sourceKind: "email" });
+  return { ok: true as const, plan, summary };
+}
+
+/** A receipt whose every line is clearly something other than a pattern. */
+function nothingButNonPatterns(receipt: Receipt) {
+  return receipt.items.length > 0 && receipt.items.every((item) => item.isPattern === false);
+}
+
 async function runParse(
   ctx: StepContext,
-  source: {
-    id: string;
-    external_id: string;
-    raw: SourceRaw;
-    raw_storage_path: string | null;
-  },
+  source: { id: string; external_id: string; raw: SourceRaw; raw_storage_path: string | null },
 ): Promise<ParseOutcome> {
   if (!source.raw_storage_path) throw new Error("The email hasn't been fetched yet.");
   const message = await loadMessage(ctx.supabase, source.raw_storage_path);
-  const result = classify(message);
+  const outcome: ParseOutcome = { kind: "unreadable", newPatterns: 0, newAcquisitions: 0 };
   let note: ParsedNote;
-  const outcome: ParseOutcome = {
-    kind: result.kind,
-    newPatterns: 0,
-    newAcquisitions: 0,
-  };
+
+  // Deterministic parsers first; the model only when none of them recognizes the email.
+  let result: Classified | { kind: "ignored"; reason: string } = classify(message);
+  let waiting = false;
+  if (result.kind === "unreadable") {
+    const fallback = await readWithModel(ctx.supabase, ctx.ownerId, source.id, message, {
+      call: ctx.modelCall,
+      capUsd: ctx.capUsd,
+    });
+    if (fallback.kind === "reading") result = receiptFromReading(fallback.reading, message);
+    else {
+      result = { kind: "unreadable", reason: fallback.reason };
+      waiting = fallback.retryable;
+    }
+  }
+  if (result.kind === "receipt" && nothingButNonPatterns(result.receipt))
+    result = { kind: "ignored", reason: "Nothing on the receipt is a pattern." };
 
   if (result.kind === "receipt") {
-    const designers = check<{ normalized_name: string; aliases: string[] }[]>(
-      await ctx.supabase.from("designers").select("normalized_name, aliases").eq("owner_id", ctx.ownerId),
-      "read designers",
-    );
-    const known = new Set(
-      designers.flatMap((d) => [d.normalized_name, ...d.aliases.map((a) => normalizeKey(a) ?? "")]),
-    );
-    const plan = receiptPlan(source.external_id, result.receipt, known);
-    if (plan.problems.length) {
-      note = {
-        kind: "unreadable",
-        version: PARSER_VERSION,
-        reason: plan.problems.join(" "),
-      };
-      outcome.kind = "unreadable";
-    } else {
-      const summary = await writeSeedImport(ctx.supabase, ctx.ownerId, plan, {
-        sourceKind: "email",
-      });
-      outcome.newPatterns = summary.newPatterns;
-      outcome.newAcquisitions = summary.newAcquisitions;
+    const filed = await fileReceipt(ctx, source.external_id, result.receipt);
+    if (!filed.ok) note = { kind: "unreadable", version: PARSER_VERSION, reason: filed.reason };
+    else {
+      outcome.kind = "receipt";
+      outcome.newPatterns = filed.summary.newPatterns;
+      outcome.newAcquisitions = filed.summary.newAcquisitions;
       note = {
         kind: "receipt",
         parser: result.receipt.parser,
         version: PARSER_VERSION,
         seller: result.receipt.seller,
         lines: result.receipt.items.length,
-        patterns: plan.patterns.length,
+        patterns: filed.plan.patterns.length,
       };
     }
   } else if (result.kind === "gmail_forwarding") {
+    outcome.kind = "gmail_forwarding";
     note = {
       kind: "gmail_forwarding",
       version: PARSER_VERSION,
@@ -250,12 +255,12 @@ async function runParse(
       code: result.code,
       forwarder: result.forwarder,
     };
+  } else if (result.kind === "ignored") {
+    outcome.kind = "ignored";
+    await forget(ctx, source);
+    return outcome;
   } else {
-    note = {
-      kind: "unreadable",
-      version: PARSER_VERSION,
-      reason: result.reason,
-    };
+    note = { kind: "unreadable", version: PARSER_VERSION, reason: result.reason, ...(waiting ? { waiting } : {}) };
   }
   check(
     await ctx.supabase
@@ -267,11 +272,36 @@ async function runParse(
   return outcome;
 }
 
+/**
+ * An email that isn't a pattern purchase: delete the kept copy and its sender and
+ * subject, keeping only a note so the same email isn't processed again.
+ */
+async function forget(ctx: StepContext, source: { id: string; raw: SourceRaw; raw_storage_path: string | null }) {
+  if (source.raw_storage_path) {
+    const removed = await ctx.supabase.storage.from(INBOUND_BUCKET).remove([source.raw_storage_path]);
+    if (removed.error) throw new Error(`Couldn't delete the kept email: ${removed.error.message}`);
+  }
+  const raw: SourceRaw = {
+    provider: "resend",
+    email_id: source.raw.email_id,
+    from: null,
+    subject: null,
+    received_at: source.raw.received_at,
+    parsed: { kind: "ignored", version: PARSER_VERSION, reason: "Not a pattern purchase." },
+  };
+  check(
+    await ctx.supabase.from("sources").update({ raw, raw_storage_path: null }).eq("id", source.id),
+    "forget the email",
+  );
+}
+
 export type IntakeSummary = {
   processed: number;
   failed: number;
   read: number;
   unreadable: number;
+  /** Emails that weren't pattern purchases, forgotten. */
+  ignored: number;
   newPatterns: number;
   newAcquisitions: number;
   errors: string[];
@@ -290,6 +320,9 @@ export async function processIntake(
     resendKey?: string;
     fetcher?: typeof fetch;
     sourceIds?: string[];
+    /** The model fallback for emails no parser reads; off when null or missing. */
+    modelCall?: ModelCall | null;
+    capUsd?: number;
   },
 ): Promise<IntakeSummary> {
   const started = Date.now();
@@ -298,6 +331,7 @@ export async function processIntake(
     failed: 0,
     read: 0,
     unreadable: 0,
+    ignored: 0,
     newPatterns: 0,
     newAcquisitions: 0,
     errors: [],
@@ -307,8 +341,10 @@ export async function processIntake(
     ownerId,
     resendKey: options.resendKey,
     fetcher: options.fetcher,
+    modelCall: options.modelCall ?? null,
+    capUsd: options.capUsd ?? DEFAULT_MONTHLY_CAP_USD,
   };
-  if (!options.sourceIds) await requeueUnreadable(supabase, ownerId);
+  if (!options.sourceIds) await requeueUnreadable(supabase, ownerId, Boolean(ctx.modelCall));
 
   while (Date.now() - started < options.budgetMs) {
     let query = supabase
@@ -359,6 +395,7 @@ export async function processIntake(
       else {
         const outcome = await runParse(ctx, job.sources);
         if (outcome.kind === "unreadable") summary.unreadable += 1;
+        else if (outcome.kind === "ignored") summary.ignored += 1;
         else summary.read += 1;
         summary.newPatterns += outcome.newPatterns;
         summary.newAcquisitions += outcome.newAcquisitions;
@@ -392,8 +429,11 @@ export async function processIntake(
   return summary;
 }
 
-/** Emails that couldn't be read go back in the queue once the parsers are newer than they were. */
-async function requeueUnreadable(supabase: SupabaseClient, ownerId: string) {
+/**
+ * Emails that couldn't be read go back in the queue once the parsers are newer than
+ * they were, or, when the model reader is on, if they were waiting for it.
+ */
+async function requeueUnreadable(supabase: SupabaseClient, ownerId: string, modelOn: boolean) {
   const sources = check<{ id: string; raw: SourceRaw | null }[]>(
     await supabase
       .from("sources")
@@ -403,7 +443,13 @@ async function requeueUnreadable(supabase: SupabaseClient, ownerId: string) {
       .eq("raw->parsed->>kind", "unreadable"),
     "read unreadable emails",
   );
-  const stale = sources.filter((s) => (s.raw?.parsed?.version ?? 0) < PARSER_VERSION).map((s) => s.id);
+  const stale = sources
+    .filter((s) => {
+      const note = s.raw?.parsed;
+      if ((note?.version ?? 0) < PARSER_VERSION) return true;
+      return modelOn && note?.kind === "unreadable" && note.waiting === true;
+    })
+    .map((s) => s.id);
   if (!stale.length) return;
   check(
     await supabase
