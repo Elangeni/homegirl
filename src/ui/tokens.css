@@ -42,6 +42,28 @@
   --type-small-size: 13px;    --type-small-line: 19px;
   --type-micro-size: 11px;    --type-micro-line: 15px;   --type-micro-track: 0.09em;
 
+  /*
+   * Liquid Glass (after Apple's material): translucent layers that blur and brighten
+   * what's behind them, a bright top edge, soft shadows and continuous rounded corners.
+   * Text stays charcoal on every layer, so contrast doesn't depend on the backdrop.
+   */
+  --glass-fill: rgb(255 255 255 / 0.46);          /* clear glass over the page */
+  --glass-fill-strong: rgb(255 255 255 / 0.64);   /* bars and fields: more legible */
+  --glass-tint: rgb(186 223 219 / 0.5);           /* seafoam glass (surfaces) */
+  --glass-tint-accent: rgb(255 189 189 / 0.55);   /* blush glass (attention) */
+  --glass-tint-inset: rgb(242 237 217 / 0.62);    /* quiet wells */
+  --glass-edge: rgb(255 255 255 / 0.7);           /* the bright rim */
+  --glass-blur: saturate(170%) blur(22px);
+  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.85), inset 0 -1px 0 rgb(41 37 36 / 0.04);
+  --glass-shadow: 0 1px 2px rgb(41 37 36 / 0.06), 0 10px 30px rgb(41 37 36 / 0.08);
+  --glass-shadow-lift: 0 2px 4px rgb(41 37 36 / 0.08), 0 16px 40px rgb(41 37 36 / 0.12);
+
+  /* Corners: continuous and generous, from controls up to panels. */
+  --radius-s: 12px;
+  --radius-m: 18px;
+  --radius-l: 30px;
+  --radius-pill: 999px;
+
   /* Layout */
   --system-bar-height: 68px;
   --page-pad-x: 72px;

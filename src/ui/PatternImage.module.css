@@ -4,7 +4,9 @@
   flex: none;
   overflow: hidden;
   aspect-ratio: 3 / 4;
+  border-radius: var(--radius-s);
   background: var(--inset);
+  box-shadow: inset 0 0 0 1px rgb(41 37 36 / 0.04);
 }
 
 .thumb {
@@ -40,8 +42,9 @@
   position: absolute;
   left: 6px;
   bottom: 6px;
-  padding: 1px 5px;
-  background: var(--paper);
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--glass-fill-strong);
   font-weight: 600;
   font-size: var(--type-micro-size);
   line-height: var(--type-micro-line);

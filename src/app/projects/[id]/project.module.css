@@ -56,9 +56,9 @@
   width: 100%;
   min-height: var(--target-min);
   padding: 8px 12px;
-  background: var(--white);
-  border: 1px solid var(--rule);
-  border-radius: 0;
+  background: var(--glass-fill-strong);
+  border: 1px solid rgb(41 37 36 / 0.14);
+  border-radius: var(--radius-s);
   font-family: var(--font-text);
   font-weight: 400;
   font-size: var(--type-body-size);

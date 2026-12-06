@@ -21,9 +21,9 @@
   min-width: 0;
   min-height: var(--target-min);
   padding: 8px 12px;
-  background: var(--white);
-  border: 1px solid var(--rule);
-  border-radius: 0;
+  background: var(--glass-fill-strong);
+  border: 1px solid rgb(41 37 36 / 0.14);
+  border-radius: var(--radius-s);
   font-size: var(--type-body-size);
   color: var(--ink);
 }
@@ -61,7 +61,12 @@
 }
 
 .filters {
-  border: 1px solid var(--rule);
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-m);
+  background: var(--glass-fill);
+  box-shadow: var(--glass-highlight);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
 }
 
 .filtersSummary {
@@ -95,9 +100,9 @@
   width: 100%;
   min-height: var(--target-min);
   padding: 0 10px;
-  background: var(--white);
-  border: 1px solid var(--rule);
-  border-radius: 0;
+  background: var(--glass-fill-strong);
+  border: 1px solid rgb(41 37 36 / 0.14);
+  border-radius: var(--radius-s);
   font-size: var(--type-label-size);
   color: var(--ink);
 }
@@ -124,19 +129,25 @@
 
 .segment {
   display: inline-flex;
-}
-
-.segment .toggle + .toggle {
-  border-left: 0;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-pill);
+  background: var(--glass-fill);
+  box-shadow: var(--glass-highlight);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
 }
 
 .toggle {
   display: inline-flex;
   align-items: center;
-  min-height: var(--target-min);
+  min-height: calc(var(--target-min) - 8px);
   padding: 0 14px;
-  background: var(--paper);
-  border: 1px solid var(--rule);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  transition: background-color 140ms ease, box-shadow 140ms ease;
   font-weight: 600;
   font-size: var(--type-label-size);
   color: var(--ink);
@@ -144,12 +155,27 @@
 }
 
 .toggle:hover {
-  background: var(--inset);
+  background: var(--glass-fill-strong);
 }
 
+/* The selected segment is a raised lens; the ink rim keeps it clear without color. */
 .toggle[aria-pressed="true"] {
-  background: var(--surface);
-  border-color: var(--ink);
+  background: var(--glass-tint);
+  border-color: rgb(41 37 36 / 0.55);
+  box-shadow: var(--glass-highlight), 0 2px 6px rgb(41 37 36 / 0.1);
+}
+
+/* A lone toggle (Favorites) is a capsule of its own. */
+:not(.segment) > .toggle {
+  min-height: var(--target-min);
+  background: var(--glass-fill);
+  border-color: var(--glass-edge);
+  box-shadow: var(--glass-highlight);
+}
+
+:not(.segment) > .toggle[aria-pressed="true"] {
+  background: var(--glass-tint);
+  border-color: rgb(41 37 36 / 0.55);
 }
 
 /* Status line */
@@ -190,8 +216,10 @@
   align-items: center;
   gap: 6px;
   min-height: 36px;
-  padding: 0 10px;
-  background: var(--accent-soft);
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  background: var(--glass-tint-accent);
+  border: 1px solid var(--glass-edge);
   font-weight: 600;
   font-size: var(--type-small-size);
   color: var(--ink);
@@ -231,7 +259,11 @@
   position: absolute;
   top: 4px;
   right: 4px;
-  background: color-mix(in srgb, var(--paper) 85%, transparent);
+  border-radius: var(--radius-pill);
+  background: var(--glass-fill-strong);
+  box-shadow: var(--glass-highlight), 0 2px 8px rgb(41 37 36 / 0.1);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
 }
 
 .name {
@@ -306,7 +338,11 @@
 }
 
 .favorite:hover {
-  background: var(--inset);
+  background: var(--glass-tint-inset);
+}
+
+.favorite {
+  border-radius: var(--radius-pill);
 }
 
 @media (max-width: 720px) {
