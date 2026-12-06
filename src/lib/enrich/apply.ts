@@ -43,7 +43,7 @@ export type ApplyOutcome = {
 };
 
 type Column = "product_url" | "description" | "category" | "audience" | "size_range" | "fabric_type" | "suggested_fabrics";
-type FieldValue = { field: string; origin: string | null; source_id: string | null; failed_attempts: number };
+export type FieldValue = { field: string; origin: string | null; source_id: string | null; failed_attempts: number };
 
 function fail(what: string, error: { message: string } | null) {
   if (error) throw new Error(`Couldn't ${what}: ${error.message}`);
@@ -78,7 +78,7 @@ async function addReview(
   return data?.length ?? 0;
 }
 
-async function storeImage(
+export async function storeImage(
   supabase: SupabaseClient,
   fetcher: PoliteFetcher,
   ownerId: string,
