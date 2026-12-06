@@ -26,6 +26,7 @@ export const EXPORT_TABLES: { name: string; order: string[] }[] = [
   { name: "shopping_goals", order: ["id"] },
   { name: "goal_slots", order: ["id"] },
   { name: "goal_slot_projects", order: ["slot_id", "project_id"] },
+  { name: "book_tallies", order: ["id"] },
 ];
 
 const PAGE = 1000;
