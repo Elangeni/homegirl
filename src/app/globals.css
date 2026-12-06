@@ -14,7 +14,12 @@ body {
 
 body {
   min-height: 100dvh;
-  background: var(--paper);
+  background:
+    radial-gradient(60vmax 50vmax at 8% -10%, rgb(186 223 219 / 0.75), transparent 70%),
+    radial-gradient(50vmax 45vmax at 105% 15%, rgb(255 189 189 / 0.6), transparent 70%),
+    radial-gradient(55vmax 45vmax at 50% 115%, rgb(255 164 164 / 0.35), transparent 70%),
+    var(--paper);
+  background-attachment: fixed;
   color: var(--ink);
   font-family: var(--font-text);
   font-size: var(--type-body-size);
@@ -72,4 +77,36 @@ img {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* Liquid Glass: one material, applied by class. Where backdrop blur isn't available,
+   the layer falls back to a nearly opaque fill so text stays legible. */
+.glass {
+  background: var(--glass-fill);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-highlight), var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --glass-fill: rgb(252 249 234 / 0.94);
+    --glass-fill-strong: rgb(252 249 234 / 0.96);
+    --glass-tint: rgb(186 223 219 / 0.92);
+    --glass-tint-accent: rgb(255 189 189 / 0.94);
+    --glass-tint-inset: rgb(242 237 217 / 0.95);
+  }
+}
+
+/* Reduced transparency: solid layers, same shapes. */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-fill: var(--paper);
+    --glass-fill-strong: var(--paper);
+    --glass-tint: var(--seafoam);
+    --glass-tint-accent: var(--blush);
+    --glass-tint-inset: var(--inset);
+    --glass-blur: none;
+  }
 }

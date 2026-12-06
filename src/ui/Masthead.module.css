@@ -3,7 +3,12 @@
   flex-direction: column;
   gap: 19px;
   padding: 38px 42px;
-  background: var(--surface);
+  border-radius: var(--radius-l);
+  background: var(--glass-tint);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-highlight), var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
   color: var(--ink);
 }
 

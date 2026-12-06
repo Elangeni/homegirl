@@ -2,6 +2,27 @@
 
 A running record of what landed, the decisions behind it, and what's blocked. Newest first.
 
+## December 2026, Liquid Glass visuals (branch `liquid-glass-launcher`)
+
+The visual direction follows Apple's Liquid Glass. It's built only from tokens in `src/ui/tokens.css` (glass fills, tints, rim, blur, highlight, shadows and radii), so the pipeline is untouched.
+
+- **Backdrop.** The page has a soft fixed backdrop of the palette's seafoam, blush and coral, so the glass has color to refract.
+- **Launcher.**
+  - App icons are 10% larger: 88→97px, 68→75px on phones, 72→79px on the Pi.
+  - Each icon has a glass sheen (bright rim, top highlight) and lifts on hover.
+  - The clock panel is translucent seafoam glass with rounded-square corners (30px), lighter than the solid band it replaces.
+- **Shell.**
+  - The system bar is sticky frosted glass.
+  - Buttons are glass capsules.
+  - Notices, the filters box, stats, the goal panel and the masthead are rounded glass cards.
+  - Fields and selects are rounded and frosted.
+  - Segmented toggles are one capsule with a raised selected segment.
+  - Favorite stars sit in round glass buttons, and goal slots are pills.
+- **Fallbacks.** Without backdrop blur, the layers turn nearly opaque. With "reduce transparency", they're solid. With "reduce motion", there are no lift or scale transitions.
+- **Text.** Text stays charcoal on every layer, so the contrast table below still holds.
+
+Checked in the browser on the home screen, Pattern Library and Project Studio, at phone width and on the Pi's 800×480 screen.
+
 ## December 2026, Ravelry library sync (branch `ravelry-sync`)
 
 | Area | What it does | How it was checked |
