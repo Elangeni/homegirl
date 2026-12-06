@@ -31,7 +31,11 @@ export type Classified =
       code: string | null;
       forwarder: string | null;
     }
+  /** A shipping, delivery or cancellation email: kept for Deliveries (milestone 2). */
+  | { kind: "purchase_update"; role: PurchaseUpdateRole }
   | { kind: "unreadable"; reason: string };
+
+export type PurchaseUpdateRole = "shipping_notice" | "delivery_notice" | "cancellation";
 
 /** A known-sender parser: returns null when the message isn't its layout. */
 export type Parser = {

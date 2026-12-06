@@ -27,9 +27,11 @@ Acceptance criterion: the owner buys a pattern, and by the next day it is in the
 - Deterministic first, model last: known-sender parsers, key-based matching and rule-based classification before any Claude Haiku fallback. Fallback results are stored against their source so they are never paid for twice.
 - Keep no copies of pattern files — link to where they live.
 
+**V2 in progress: Purchases & Deliveries** — spec: **Homegirl V2 Spec: Purchases & Deliveries** (https://claude.ai/artifact/XPJ4JagecLo2pfwmHLHwNM). Built in milestones, one PR each. M1 (orders from email, order history at `/deliveries`) is built. Rules: dates only as a carrier or merchant stated them (never estimated); no addresses stored; no budgeting, spending totals, analytics, wishlists, notifications or automated purchases. Tracking provider: Ship24 Free (10 shipments a month), added only in M3.
+
 ## Out of scope for V1
 
-Purchases & Deliveries, personality/face system, voice, fabric/yarn/notions inventory (shopping goals count slots, not stash), mobile apps, custom domain, device-specific layouts, paper-pattern storage locations, copies of pattern PDFs. Do not build these.
+Personality/face system, voice, fabric/yarn/notions inventory (shopping goals count slots, not stash), mobile apps, custom domain, device-specific layouts, paper-pattern storage locations, copies of pattern PDFs. Do not build these.
 
 ## Stack (defaults; swap only for a simpler fit)
 
@@ -43,7 +45,7 @@ The Pi, phone and laptop are independent clients; the Pi only runs Chromium in k
 
 ## Data model
 
-Eight pattern-specific tables: `patterns`, `designers`, `acquisitions`, `copies`, `resources`, `sources`, `assets`, `field_values` (+ `jobs`, `review_items`, `enrichment_runs`, `preferences`). Project Studio has `projects`, `shopping_goals`, `goal_slots` and `goal_slot_projects`: a goal's slots are its fixed baseline, and a slot earns one credit when any of its projects is completed. Book Counter has `book_tallies`: one row per press, keyed by an id the browser makes, with the local year. New tables must be added to `EXPORT_TABLES` in `src/lib/export/tables.ts` (a test enforces this). Craft is a first-class field. Format, acquisition method, collection/membership and seller are separate fields. See the spec for fields, deterministic keys and release-type handling.
+Eight pattern-specific tables: `patterns`, `designers`, `acquisitions`, `copies`, `resources`, `sources`, `assets`, `field_values` (+ `jobs`, `review_items`, `enrichment_runs`, `preferences`). Project Studio has `projects`, `shopping_goals`, `goal_slots` and `goal_slot_projects`: a goal's slots are its fixed baseline, and a slot earns one credit when any of its projects is completed. Book Counter has `book_tallies`: one row per press, keyed by an id the browser makes, with the local year. Purchases has `merchants`, `orders`, `order_lines` and `order_sources`: every receipt email becomes an order (keyed on merchant + order number); a pattern line also goes to Pattern Library from the same source, and `order_lines.acquisition_id` links the two. New tables must be added to `EXPORT_TABLES` in `src/lib/export/tables.ts` (a test enforces this). Craft is a first-class field. Format, acquisition method, collection/membership and seller are separate fields. See the spec for fields, deterministic keys and release-type handling.
 
 ## Engineering rules
 
@@ -71,5 +73,6 @@ Eight pattern-specific tables: `patterns`, `designers`, `acquisitions`, `copies`
 5. Historical import (Takeout + full Ravelry sync). (Takeout upload on Sources built; see docs/setup.md §7.)
 6. Browsing (grid/list, cover/drawing toggle, favorites, sorting), styled from Figma. (Built in the December 2026 sprint, with garment fallbacks, the new palette, the clock launcher and data export.)
 7. Project Studio — projects by status, and shopping goals with a fixed baseline. (Built in the December 2026 sprint.)
+8. Purchases & Deliveries (V2), in five milestones per its spec. M1, orders from email, is built.
 
-Future roadmap, not now: Purchases & Deliveries; personality, face and voice. See `docs/implementation-log.md` for what landed and what's blocked.
+Future roadmap, not now: personality, face and voice. See `docs/implementation-log.md` for what landed and what's blocked.

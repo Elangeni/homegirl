@@ -15,7 +15,7 @@ describe.skipIf(!enabled)("model fallback against Postgres", () => {
   let ownerId: string;
   const run = Date.now().toString(36);
 
-  // Two emails no deterministic parser reads: an indie pattern receipt and a clothing receipt.
+  // Emails no deterministic parser reads: an indie pattern receipt, a clothing receipt and a newsletter.
   const emails: Record<string, InboundMessage> = {
     [`em-indie-${run}`]: {
       messageId: `indie-${run}@example.com`,
@@ -35,20 +35,30 @@ describe.skipIf(!enabled)("model fallback against Postgres", () => {
       text: "Example Clothing\nOrder 55\n\nLinen shirt, Pattern: Floral  $40.00\n",
       html: null,
     },
+    [`em-news-${run}`]: {
+      messageId: `news-${run}@example.com`,
+      from: "news@example.org",
+      fromName: "A Newsletter",
+      subject: "This week's news",
+      receivedAt: "2026-12-05T12:00:00.000Z",
+      text: "Nothing to buy here.",
+      html: null,
+    },
   };
   const answers: Record<string, Reading> = {
     [`em-indie-${run}`]: {
-      kind: "pattern_purchase",
+      kind: "order",
       seller: "Example Indie Patterns",
       order_number: "7781",
       items: [{ title: "Juniper Cardigan Pattern (PDF)", price: 9, format: "pdf", is_pattern: true }],
     },
     [`em-clothes-${run}`]: {
-      kind: "not_pattern_purchase",
+      kind: "order",
       seller: "Example Clothing",
       order_number: "55",
       items: [{ title: "Linen shirt, Pattern: Floral", price: 40, format: null, is_pattern: false }],
     },
+    [`em-news-${run}`]: { kind: "other", seller: null, order_number: null, items: [] },
   };
 
   let calls = 0;
@@ -122,21 +132,31 @@ describe.skipIf(!enabled)("model fallback against Postgres", () => {
     expect(calls).toBe(1);
   });
 
-  it("forgets an email that isn't a pattern purchase: copy deleted, sender and subject cleared", async () => {
+  it("files a receipt with no patterns as an order only", async () => {
     await deliver(`em-clothes-${run}`);
     const summary = await processIntake(db, ownerId, { budgetMs: 10_000, resendKey: "k", fetcher, modelCall: model, capUsd: 1 });
-    expect(summary.ignored).toBe(1);
-    const s = await source(`em-clothes-${run}`);
-    expect(s.raw).toMatchObject({ from: null, subject: null, parsed: { kind: "ignored" } });
-    expect(s.raw_storage_path).toBeNull();
-    const { data: left } = await db.storage.from(INBOUND_BUCKET).list(ownerId);
-    expect(left).toHaveLength(1); // only the pattern receipt's copy remains
+    expect(summary).toMatchObject({ read: 1, newOrders: 1, newPatterns: 0 });
+    const { data: orders } = await db.from("orders").select("order_number, merchants(name), order_lines(title, is_pattern)").eq("owner_id", ownerId).eq("order_number", "55");
+    expect(orders).toEqual([
+      { order_number: "55", merchants: { name: "Example Clothing" }, order_lines: [{ title: "Linen shirt, Pattern: Floral", is_pattern: false }] },
+    ]);
     const { count } = await db.from("acquisitions").select("id", { count: "exact", head: true }).eq("owner_id", ownerId);
     expect(count).toBe(1);
   });
 
+  it("forgets an email that isn't a purchase: copy deleted, sender and subject cleared", async () => {
+    await deliver(`em-news-${run}`);
+    const summary = await processIntake(db, ownerId, { budgetMs: 10_000, resendKey: "k", fetcher, modelCall: model, capUsd: 1 });
+    expect(summary.ignored).toBe(1);
+    const s = await source(`em-news-${run}`);
+    expect(s.raw).toMatchObject({ from: null, subject: null, parsed: { kind: "ignored" } });
+    expect(s.raw_storage_path).toBeNull();
+    const { data: left } = await db.storage.from(INBOUND_BUCKET).list(ownerId);
+    expect(left).toHaveLength(2); // the two receipts' copies remain
+  });
+
   it("does nothing more when a forgotten email is delivered again", async () => {
-    await deliver(`em-clothes-${run}`);
+    await deliver(`em-news-${run}`);
     const before = calls;
     const summary = await processIntake(db, ownerId, { budgetMs: 5_000, resendKey: "k", fetcher, modelCall: model, capUsd: 1 });
     expect(summary.processed).toBe(0);

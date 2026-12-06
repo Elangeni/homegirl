@@ -31,7 +31,7 @@ describe.skipIf(!enabled)("Takeout history against Postgres", () => {
     calls++;
     return {
       reading: {
-        kind: "pattern_purchase",
+        kind: "order",
         seller: "Example Indie Patterns",
         order_number: "1201",
         items: [{ title: "Willow Top Pattern (PDF)", price: 11, format: "pdf", is_pattern: true }],

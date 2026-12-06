@@ -13,7 +13,7 @@ const message: InboundMessage = {
 };
 
 const reading = (over: Partial<Reading>): Reading => ({
-  kind: "pattern_purchase",
+  kind: "order",
   seller: "Example Pattern Studio",
   order_number: "4471",
   items: [
@@ -54,18 +54,32 @@ describe("receiptFromReading", () => {
     expect(result.receipt.items.map((i) => i.title)).toEqual(["Maple Dress PDF Pattern"]);
   });
 
-  it("ignores a receipt the model says isn't for patterns", () => {
+  it("reads a receipt with no patterns on it as an order", () => {
     const shop: InboundMessage = { ...message, fromName: "Example Clothing", text: "Example Clothing\nOrder 12\nLinen shirt $40" };
-    expect(
-      receiptFromReading(
-        { kind: "not_pattern_purchase", seller: "Example Clothing", order_number: "12", items: [{ title: "Linen shirt", price: 40, format: null, is_pattern: false }] },
-        shop,
-      ),
-    ).toEqual({ kind: "ignored", reason: "Not a pattern purchase." });
+    const result = receiptFromReading(
+      { kind: "order", seller: "Example Clothing", order_number: "12", items: [{ title: "Linen shirt", price: 40, format: null, is_pattern: false }] },
+      shop,
+    );
+    expect(result.kind).toBe("receipt");
+    if (result.kind !== "receipt") return;
+    expect(result.receipt).toMatchObject({ seller: "Example Clothing", orderNumber: "12" });
+    expect(result.receipt.items.map((i) => [i.title, i.isPattern])).toEqual([["Linen shirt", false]]);
+  });
+
+  it("ignores an email that isn't a purchase, and keeps shipping updates", () => {
+    const news: InboundMessage = { ...message, fromName: "A Newsletter", text: "This week's news" };
+    expect(receiptFromReading({ kind: "other", seller: null, order_number: null, items: [] }, news)).toEqual({
+      kind: "ignored",
+      reason: "Not a purchase.",
+    });
+    expect(receiptFromReading({ kind: "shipping_update", seller: null, order_number: null, items: [] }, news)).toEqual({
+      kind: "purchase_update",
+      role: "shipping_notice",
+    });
   });
 
   it("doesn't ignore an email when a line plainly says it's a pattern", () => {
-    expect(receiptFromReading(reading({ kind: "not_pattern_purchase" }), message).kind).toBe("unreadable");
+    expect(receiptFromReading(reading({ kind: "other" }), message).kind).toBe("unreadable");
   });
 
   it("leaves unsure readings, and readings with no findable items, unreadable", () => {
@@ -85,12 +99,14 @@ describe("costUsd", () => {
 });
 
 describe("product options aren't sewing patterns", () => {
-  it("ignores a clothing receipt whose item has a 'Pattern: Floral' option", () => {
+  it("files a clothing line with a 'Pattern: Floral' option as not a pattern", () => {
     const shop: InboundMessage = { ...message, fromName: "Example Clothing", text: "Example Clothing\nLinen shirt, Pattern: Floral $40" };
     const result = receiptFromReading(
-      { kind: "not_pattern_purchase", seller: null, order_number: null, items: [{ title: "Linen shirt, Pattern: Floral", price: 40, format: null, is_pattern: false }] },
+      { kind: "order", seller: null, order_number: null, items: [{ title: "Linen shirt, Pattern: Floral", price: 40, format: null, is_pattern: false }] },
       shop,
     );
-    expect(result.kind).toBe("ignored");
+    expect(result.kind).toBe("receipt");
+    if (result.kind !== "receipt") return;
+    expect(result.receipt.items[0].isPattern).toBe(false);
   });
 });

@@ -9,6 +9,16 @@ import type { Receipt } from "./parsers/types";
 
 const BUNDLE = /\bbundle\b/i;
 
+/**
+ * The key of a receipt's line, shared by the Pattern Library acquisition and the
+ * purchases order line, so the two records of one line can be linked.
+ */
+export function receiptLineItemKey(receipt: Receipt, index: number): string | null {
+  const nameKey = normalizeKey(receipt.items[index]?.title);
+  if (!nameKey) return null;
+  return receipt.orderNumber ? `${receipt.orderNumber.toLowerCase()}:${index + 1}` : `${nameKey}:${index + 1}`;
+}
+
 export function receiptPlan(sourceExternalId: string, receipt: Receipt, knownDesignerKeys: Set<string>): ImportPlan {
   const plan: ImportPlan = {
     fileHash: sourceExternalId,
@@ -39,10 +49,8 @@ export function receiptPlan(sourceExternalId: string, receipt: Receipt, knownDes
     // Fabric, notions, shipping: not part of the pattern library.
     if (item.isPattern === false) return;
     const nameKey = normalizeKey(item.title);
-    if (!nameKey) return;
-    const lineItemKey = receipt.orderNumber
-      ? `${receipt.orderNumber.toLowerCase()}:${index + 1}`
-      : `${nameKey}:${index + 1}`;
+    const lineItemKey = receiptLineItemKey(receipt, index);
+    if (!nameKey || !lineItemKey) return;
     const isBundle = BUNDLE.test(item.title);
     const acquisition: PlannedAcquisition = {
       sourceExternalId,
