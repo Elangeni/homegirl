@@ -2,6 +2,17 @@
 
 A running record of what landed, the decisions behind it, and what's blocked. Newest first.
 
+## December 2026, Book Counter (branch `book-counter`)
+
+A small app, at the owner's request, that counts books finished this calendar year.
+
+| Area | What it does | How it was checked |
+| --- | --- | --- |
+| Data | `book_tallies` has one row per press. The id is made by the browser, so a repeated request counts once. The year is the device's local year, which the server accepts only when it's within a day of UTC's. This year's count is the rows for this year. Earlier years stay in the table and in the export, but no page shows them. Undo deletes the press just made, by its id. Owner-only row-level security. | 3 unit tests. 5 database tests as the signed-in owner: a repeated press counts once, each year starts at zero and earlier years are kept, undo, someone else can't read or add, years out of range are refused. |
+| Page | `/books` shows the year, a split-flap board (charcoal cards, vanilla digits, seafoam pins), "Books read" and a large coral +. A changed digit flips: the old top half falls and the new bottom half drops. A quiet Undo shows for 8 seconds after a press. The page rechecks the local year every minute and on wake, so January 1 starts at zero. No flip with reduced motion. | In the browser: the count survives a reload, + adds, Undo takes it back. Checked on the Pi's 800×480 screen and on the launcher. |
+
+Out of scope, on purpose: titles, authors, covers, goals, progress bars, logs, timers, streaks, statistics and history views.
+
 ## December 2026, Ravelry library sync (branch `ravelry-sync`)
 
 | Area | What it does | How it was checked |

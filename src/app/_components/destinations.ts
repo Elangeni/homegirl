@@ -4,6 +4,7 @@
 export const apps = [
   { href: "/patterns", name: "Pattern Library", iconSrc: "/icons/apps/pattern-library.svg" },
   { href: "/projects", name: "Project Studio", iconSrc: "/icons/apps/project-studio.svg" },
+  { href: "/books", name: "Book Counter", iconSrc: "/icons/apps/book-counter.svg" },
   { href: "/settings", name: "Settings", iconSrc: "/icons/apps/settings.svg" },
 ];
 

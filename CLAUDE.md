@@ -7,7 +7,7 @@ The source of truth is the living spec: **Homegirl V1 Spec: Shell and Pattern Li
 
 A personal operating system that keeps an organized, continuously updated record of the things the owner owns, makes, plans and manages, with minimal intervention. It should work for its owner, not create more work.
 
-**V1 = the Homegirl shell + Pattern Library** (sewing, knitting, crochet patterns) **+ Project Studio** (a light list of craft projects and shopping goals; added in the December 2026 sprint).
+**V1 = the Homegirl shell + Pattern Library** (sewing, knitting, crochet patterns) **+ Project Studio** (a light list of craft projects and shopping goals; added in the December 2026 sprint) **+ Book Counter** (a tally of books finished this year, at the owner's request; one number and a + button).
 
 Acceptance criterion: the owner buys a pattern, and by the next day it is in the library with its cover image (or line drawing) and whatever metadata exists — with no forwarding, uploading, approving, or re-logging-in after one-time setup.
 
@@ -20,6 +20,7 @@ Acceptance criterion: the owner buys a pattern, and by the next day it is in the
 - Pattern Library organizes resources; it **never tracks progress**. No counters, timers, progress %, checklists, schedules, journals, streaks or productivity metrics.
 - Project Studio tracks only a project's status (Planned, In progress, Paused, Completed). The one aggregate it shows is a shopping goal's slot count. No row or stitch counters, timers, per-project percentages, deadlines, journals, daily logs, streaks or achievements.
 - Garment illustrations in `public/garments/` are presentation-only fallbacks. Never store them as covers or drawings, and never present them as a picture of a specific pattern.
+- Book Counter is only a tally: one count per local calendar year, a +, and an undo. No titles, authors, covers, goals, progress bars, logs, timers, streaks, statistics or history views.
 - All data is exportable (CSV + JSON of every table, zip of images).
 - Build only for the domain in hand. No universal record abstraction until a second domain needs one.
 - Every write is keyed and idempotent: deterministic keys + unique constraints + upserts. Reprocessing changes nothing. The model proposes matches; constraints decide what exists.
@@ -42,7 +43,7 @@ The Pi, phone and laptop are independent clients; the Pi only runs Chromium in k
 
 ## Data model
 
-Eight pattern-specific tables: `patterns`, `designers`, `acquisitions`, `copies`, `resources`, `sources`, `assets`, `field_values` (+ `jobs`, `review_items`, `enrichment_runs`, `preferences`). Project Studio has `projects`, `shopping_goals`, `goal_slots` and `goal_slot_projects`: a goal's slots are its fixed baseline, and a slot earns one credit when any of its projects is completed. New tables must be added to `EXPORT_TABLES` in `src/lib/export/tables.ts` (a test enforces this). Craft is a first-class field. Format, acquisition method, collection/membership and seller are separate fields. See the spec for fields, deterministic keys and release-type handling.
+Eight pattern-specific tables: `patterns`, `designers`, `acquisitions`, `copies`, `resources`, `sources`, `assets`, `field_values` (+ `jobs`, `review_items`, `enrichment_runs`, `preferences`). Project Studio has `projects`, `shopping_goals`, `goal_slots` and `goal_slot_projects`: a goal's slots are its fixed baseline, and a slot earns one credit when any of its projects is completed. Book Counter has `book_tallies`: one row per press, keyed by an id the browser makes, with the local year. New tables must be added to `EXPORT_TABLES` in `src/lib/export/tables.ts` (a test enforces this). Craft is a first-class field. Format, acquisition method, collection/membership and seller are separate fields. See the spec for fields, deterministic keys and release-type handling.
 
 ## Engineering rules
 

@@ -1,0 +1,275 @@
+.page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100dvh - var(--system-bar-height));
+}
+
+.placeholder {
+  min-height: 420px;
+}
+
+.counter {
+  --card-w: clamp(84px, 22vw, 150px);
+  --card-h: calc(var(--card-w) * 1.38);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(10px, 2.4vh, 18px);
+  padding: clamp(24px, 5vh, 44px) clamp(24px, 6vw, 56px);
+  border-radius: var(--radius-l, 30px);
+  background: rgb(255 255 255 / 0.4);
+  border: 1px solid rgb(255 255 255 / 0.7);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.85),
+    0 10px 30px rgb(41 37 36 / 0.08);
+  -webkit-backdrop-filter: saturate(170%) blur(22px);
+  backdrop-filter: saturate(170%) blur(22px);
+}
+
+.year {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--type-title-size);
+  line-height: var(--type-title-line);
+  letter-spacing: var(--type-title-track);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.label {
+  font-weight: 600;
+  font-size: var(--type-micro-size);
+  line-height: var(--type-micro-line);
+  letter-spacing: var(--type-micro-track);
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* The split-flap board */
+
+.board {
+  display: flex;
+  gap: clamp(6px, 1.4vw, 12px);
+  perspective: 600px;
+}
+
+.card {
+  position: relative;
+  display: block;
+  width: var(--card-w);
+  height: var(--card-h);
+  border-radius: calc(var(--card-w) * 0.12);
+  box-shadow:
+    0 2px 3px rgb(41 37 36 / 0.25),
+    0 14px 28px rgb(41 37 36 / 0.18);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: calc(var(--card-h) * 0.82);
+  font-variant-numeric: tabular-nums;
+  color: var(--vanilla);
+}
+
+.half {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50%;
+  overflow: hidden;
+  background: var(--charcoal);
+  backface-visibility: hidden;
+}
+
+.top {
+  top: 0;
+  border-radius: calc(var(--card-w) * 0.12) calc(var(--card-w) * 0.12) 0 0;
+  background: linear-gradient(180deg, #3a3533, var(--charcoal));
+  transform-origin: 50% 100%;
+}
+
+.bottom {
+  bottom: 0;
+  border-radius: 0 0 calc(var(--card-w) * 0.12) calc(var(--card-w) * 0.12);
+  background: linear-gradient(180deg, #221f1e, var(--charcoal));
+  transform-origin: 50% 0;
+}
+
+/* The digit fills the whole card; each half shows its share. */
+.glyph {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: var(--card-h);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.top .glyph {
+  top: 0;
+}
+
+.bottom .glyph {
+  bottom: 0;
+}
+
+.hinge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(50% - 1px);
+  height: 2px;
+  background: rgb(0 0 0 / 0.45);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.06);
+}
+
+/* Little side pins, as on a flip calendar. */
+.card::before,
+.card::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: calc(50% - 6px);
+  width: 4px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--seafoam);
+}
+
+.card::before {
+  left: -2px;
+}
+
+.card::after {
+  right: -2px;
+}
+
+.flaps {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.fallTop {
+  animation: fall 300ms cubic-bezier(0.55, 0, 0.9, 0.5) forwards;
+}
+
+.riseBottom {
+  transform: rotateX(90deg);
+  animation: rise 300ms cubic-bezier(0.2, 0.7, 0.3, 1.2) 280ms forwards;
+}
+
+@keyframes fall {
+  from {
+    transform: rotateX(0deg);
+  }
+  to {
+    transform: rotateX(-90deg);
+  }
+}
+
+@keyframes rise {
+  from {
+    transform: rotateX(90deg);
+  }
+  to {
+    transform: rotateX(0deg);
+  }
+}
+
+/* The button */
+
+.plus {
+  display: grid;
+  place-items: center;
+  width: clamp(72px, 12vh, 92px);
+  height: clamp(72px, 12vh, 92px);
+  margin-top: clamp(4px, 1.5vh, 12px);
+  border: 1px solid rgb(255 255 255 / 0.7);
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--blush), var(--coral));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.85),
+    0 2px 4px rgb(41 37 36 / 0.1),
+    0 14px 30px rgb(255 164 164 / 0.55);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(40px, 7vh, 52px);
+  line-height: 1;
+  color: var(--ink);
+  cursor: pointer;
+  transition:
+    transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 140ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.plus span {
+  transform: translateY(-0.04em);
+}
+
+.plus:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.plus:active:not(:disabled) {
+  transform: scale(0.93);
+}
+
+.plus:disabled {
+  cursor: progress;
+  opacity: 0.85;
+}
+
+.after {
+  min-height: var(--target-min);
+  display: flex;
+  align-items: center;
+  font-size: var(--type-small-size);
+  color: var(--muted);
+}
+
+.undo {
+  min-height: var(--target-min);
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  font-size: var(--type-small-size);
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.undo:hover {
+  color: var(--ink);
+}
+
+@media (max-height: 640px) and (orientation: landscape) {
+  .counter {
+    --card-w: clamp(64px, 11vw, 96px);
+    gap: 8px;
+    padding: 16px 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fallTop,
+  .riseBottom {
+    animation: none;
+  }
+
+  .fallTop {
+    transform: rotateX(-90deg);
+  }
+
+  .riseBottom {
+    transform: none;
+  }
+
+  .plus {
+    transition: none;
+  }
+}
