@@ -13,6 +13,41 @@ A small app, at the owner's request, that counts books finished this calendar ye
 
 Out of scope, on purpose: titles, authors, covers, goals, progress bars, logs, timers, streaks, statistics and history views.
 
+## December 2026, Liquid Glass visuals (branch `liquid-glass-launcher`)
+
+The visual direction follows Apple's Liquid Glass. It's built only from tokens in `src/ui/tokens.css` (glass fills, tints, rim, blur, highlight, shadows and radii), so the pipeline is untouched.
+
+- **Backdrop.** The page has a soft fixed backdrop of the palette's seafoam, blush and coral, so the glass has color to refract.
+- **Launcher.**
+  - App icons are 10% larger: 88→97px, 68→75px on phones, 72→79px on the Pi.
+  - Each icon has a glass sheen (bright rim, top highlight) and lifts on hover.
+  - The clock panel is translucent seafoam glass with rounded-square corners (30px), lighter than the solid band it replaces.
+- **Shell.**
+  - The system bar is sticky frosted glass.
+  - Buttons are glass capsules.
+  - Notices, the filters box, stats, the goal panel and the masthead are rounded glass cards.
+  - Fields and selects are rounded and frosted.
+  - Segmented toggles are one capsule with a raised selected segment.
+  - Favorite stars sit in round glass buttons, and goal slots are pills.
+- **Fallbacks.** Without backdrop blur, the layers turn nearly opaque. With "reduce transparency", they're solid. With "reduce motion", there are no lift or scale transitions.
+- **Text.** Text stays charcoal on every layer, so the contrast table below still holds.
+
+Checked in the browser on the home screen, Pattern Library and Project Studio, at phone width and on the Pi's 800×480 screen.
+
+## December 2026, email history from Google Takeout (branch `takeout-import`)
+
+| Area | What it does | How it was checked |
+| --- | --- | --- |
+| Reading the mailbox | `src/lib/intake/mbox.ts` reads a Takeout `.mbox` without dependencies. It splits messages and undoes `>From` escaping, unfolds headers and decodes encoded words, walks nested MIME parts, decodes base64 and quoted-printable in the stated charset, and drops attachments unread. The browser reads the file a chunk at a time, so a large mailbox never loads whole. | 6 unit tests. |
+| Choosing emails | The same words as the Gmail filter, so history is chosen like new mail. It can be turned off on the form. Only chosen emails leave the laptop, in batches of up to 40 (and under 3 MB). | Unit test. |
+| Keeping them | `recordTakeout` runs as the signed-in owner. It creates an email source keyed by Message-ID, keeps the email privately and queues its parse step. A forwarded email with the same Message-ID is left as it is. A new storage policy (`20261210000000_takeout_upload.sql`) lets the owner add files only to their own folder. | 5 database tests as the owner: kept and queued, a re-upload changes nothing, read by the nightly pipeline with the right date, a forwarded copy wins, no writing into another folder. |
+| Reading them | Unchanged: the nightly run reads them with the deterministic parsers, then Claude Haiku within its cap. | Database test. |
+
+### Known gaps
+
+- Reading is the nightly run's intake budget, about a minute a night, so a few hundred emails take a few nights.
+- 8-bit bodies in a charset other than UTF-8 are read as UTF-8. Base64 and quoted-printable bodies, the usual case, are decoded properly.
+
 ## December 2026, Ravelry library sync (branch `ravelry-sync`)
 
 | Area | What it does | How it was checked |

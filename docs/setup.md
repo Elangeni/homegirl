@@ -129,6 +129,18 @@ Receipts reach Homegirl by a Gmail filter that forwards them to a Resend receivi
 
 The next nightly run then re-reads every unreadable email.
 
+### Email history (Google Takeout)
+
+Brings in patterns bought before live intake was set up.
+
+1. Apply the migration `20261210000000_takeout_upload.sql` with `supabase db push`. It lets you, signed in, add emails to your own private folder.
+2. In Gmail, put your past pattern receipts under one label. The easiest way is to search with the filter's words (step 6), select all results and apply a label such as "Pattern receipts".
+3. At [takeout.google.com](https://takeout.google.com), deselect all, then select **Mail** and choose only that label. Export, then download and unzip the archive. The mailbox is an `.mbox` file.
+4. On **Settings → Sources → Email history**, choose the file and press **Import history**. Your browser reads it and sends only emails that look like pattern purchases. Untick the box to send every email in the file.
+5. The emails show as **Waiting** under Live intake. They're read a batch each night by the same readers as new receipts, including Claude Haiku within its monthly cap. A few hundred emails take a few nights.
+
+Uploading the same file twice changes nothing. An email that was also forwarded stays a single source.
+
 ### Ravelry
 
 The nightly run reads your Ravelry library, so knitting and crochet patterns bought or added there arrive without an email. It only reads; it never changes anything on Ravelry.

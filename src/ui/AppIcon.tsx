@@ -8,8 +8,10 @@ export function AppIcon({ href, name, iconSrc }: AppIconProps) {
   return (
     <Link href={href} className={styles.app}>
       {/* The name is visible underneath, so the icon itself is decorative. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={iconSrc} alt="" className={styles.icon} width={88} height={88} />
+      <span className={styles.tile}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={iconSrc} alt="" className={styles.icon} width={97} height={97} />
+      </span>
       <span className={styles.name}>{name}</span>
     </Link>
   );

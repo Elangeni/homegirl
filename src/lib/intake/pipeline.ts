@@ -6,6 +6,10 @@
  *   fetch            → full message from Resend, kept privately as JSON → "parse" job
  *   parse            → known-sender parser → keyed writer (same as the seed import)
  *
+ * Google Takeout history skips the webhook and fetch: recordTakeout keeps each email
+ * and queues its parse directly. The key is the same Message-ID, so an email that was
+ * also forwarded is only ever one source.
+ *
  * Runs with the job client (secret key), scoped to the single owner explicitly.
  * Emails no parser can read are marked, listed on Sources, and tried again when the
  * parsers change; they never notify anyone.
@@ -43,8 +47,9 @@ export type ParsedNote =
   | { kind: "unreadable"; version: number; reason: string; waiting?: boolean };
 
 type SourceRaw = {
-  provider: "resend";
-  email_id: string;
+  provider: "resend" | "takeout";
+  /** Resend's id for a forwarded email; null for Takeout history. */
+  email_id: string | null;
   from: string | null;
   subject: string | null;
   received_at: string | null;
@@ -92,6 +97,68 @@ export async function recordInbound(supabase: SupabaseClient, ownerId: string, e
   );
   await enqueue(supabase, ownerId, source.id, "fetch");
   return source.id;
+}
+
+export type TakeoutOutcome = "added" | "already_had";
+
+/**
+ * Keeps one email from a Takeout mailbox and queues it to be read. Runs with the
+ * signed-in owner's client. Safe to run twice: an email already kept (forwarded, or
+ * from an earlier upload) is left as it is.
+ */
+export async function recordTakeout(supabase: SupabaseClient, ownerId: string, message: InboundMessage): Promise<TakeoutOutcome> {
+  const externalId = messageKey(message.messageId);
+  if (!externalId) throw new Error("The email has no Message-ID.");
+  const raw: SourceRaw = {
+    provider: "takeout",
+    email_id: null,
+    from: message.from.toLowerCase() || null,
+    subject: message.subject.slice(0, 300) || null,
+    received_at: message.receivedAt,
+  };
+  check(
+    await supabase
+      .from("sources")
+      .upsert(
+        { owner_id: ownerId, kind: "email", external_id: externalId, reference: raw.subject, raw },
+        { onConflict: "owner_id,kind,external_id", ignoreDuplicates: true },
+      ),
+    "save the email",
+  );
+  const source = check<{ id: string; raw: SourceRaw; raw_storage_path: string | null }>(
+    await supabase
+      .from("sources")
+      .select("id, raw, raw_storage_path")
+      .eq("owner_id", ownerId)
+      .eq("kind", "email")
+      .eq("external_id", externalId)
+      .single(),
+    "read the email",
+  );
+  // Kept already, read already, or forwarded and waiting for its own fetch.
+  if (source.raw_storage_path || source.raw.parsed || source.raw.provider !== "takeout") return "already_had";
+
+  const path = storagePath(ownerId, externalId);
+  const upload = await supabase.storage
+    .from(INBOUND_BUCKET)
+    .upload(path, new Blob([JSON.stringify({ ...message, messageId: externalId })], { type: "application/json" }), {
+      contentType: "application/json",
+      upsert: false,
+    });
+  // A copy left by an interrupted earlier upload is the same email: use it.
+  if (upload.error && !/exists|duplicate/i.test(upload.error.message)) {
+    throw new Error(`Couldn't keep the email: ${upload.error.message}`);
+  }
+  check(
+    await supabase
+      .from("sources")
+      .update({ raw_storage_path: path, fetched_at: new Date().toISOString() })
+      .eq("id", source.id)
+      .eq("owner_id", ownerId),
+    "note where the email is kept",
+  );
+  await enqueue(supabase, ownerId, source.id, "parse");
+  return "added";
 }
 
 async function enqueue(supabase: SupabaseClient, ownerId: string, sourceId: string, step: "fetch" | "parse") {
@@ -156,6 +223,7 @@ type StepContext = {
 
 async function runFetch(ctx: StepContext, source: { id: string; external_id: string; raw: SourceRaw }) {
   if (!ctx.resendKey) throw new Error("RESEND_API_KEY isn't set.");
+  if (!source.raw.email_id) throw new Error("This email has no Resend id to fetch.");
   const message = await fetchReceived(source.raw.email_id, ctx.resendKey, ctx.fetcher);
   const path = storagePath(ctx.ownerId, source.external_id);
   const upload = await ctx.supabase.storage
@@ -282,7 +350,7 @@ async function forget(ctx: StepContext, source: { id: string; raw: SourceRaw; ra
     if (removed.error) throw new Error(`Couldn't delete the kept email: ${removed.error.message}`);
   }
   const raw: SourceRaw = {
-    provider: "resend",
+    provider: source.raw.provider,
     email_id: source.raw.email_id,
     from: null,
     subject: null,

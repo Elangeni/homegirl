@@ -1,5 +1,5 @@
 .grid {
-  --icon-size: 88px;
+  --icon-size: 97px;
   display: grid;
   grid-template-columns: repeat(auto-fill, calc(var(--icon-size) + 36px));
   justify-content: start;
@@ -15,25 +15,51 @@
   align-items: center;
   gap: 10px;
   padding: 8px 4px;
-  border-radius: 14px;
+  border-radius: var(--radius-m);
   color: var(--ink);
   text-align: center;
   -webkit-tap-highlight-color: transparent;
 }
 
-.icon {
+.tile {
+  position: relative;
   display: block;
   width: var(--icon-size);
   height: var(--icon-size);
-  transition: transform 120ms ease;
+  /* The icon artwork's own corner: 27 of 128. */
+  border-radius: calc(var(--icon-size) * 27 / 128);
+  box-shadow: var(--glass-shadow);
+  transition:
+    transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 160ms ease;
 }
 
-.app:hover .icon {
+/* Glass sheen: a bright rim and a soft highlight across the top of the icon. */
+.tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.38) 0%, rgb(255 255 255 / 0.08) 42%, transparent 60%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.9),
+    inset 0 0 0 1px rgb(255 255 255 / 0.35);
+  pointer-events: none;
+}
+
+.icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.app:hover .tile {
   transform: translateY(-2px);
+  box-shadow: var(--glass-shadow-lift);
 }
 
-.app:active .icon {
-  transform: scale(0.96);
+.app:active .tile {
+  transform: scale(0.95);
 }
 
 .app:focus-visible {
@@ -49,7 +75,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .icon {
+  .tile {
     transition: none;
   }
 }
@@ -57,13 +83,13 @@
 /* Phones: three across, like a phone home screen. */
 @media (max-width: 420px) {
   .grid {
-    --icon-size: 68px;
+    --icon-size: 75px;
     gap: 20px 6px;
   }
 }
 
 @media (max-height: 640px) and (orientation: landscape) {
   .grid {
-    --icon-size: 72px;
+    --icon-size: 79px;
   }
 }

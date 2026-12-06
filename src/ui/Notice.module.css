@@ -3,7 +3,12 @@
   flex-direction: column;
   gap: 4px;
   width: 100%;
-  padding: 12px 14px;
+  padding: 12px 16px;
+  border-radius: var(--radius-m);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-highlight);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
   font-size: var(--type-small-size);
   line-height: var(--type-small-line);
   color: var(--muted);
@@ -16,8 +21,8 @@
   color: var(--ink);
 }
 
-.attention { background: var(--accent-soft); color: var(--ink); } /* muted on blush is under 4.5:1 */
+.attention { background: var(--glass-tint-accent); color: var(--ink); } /* muted on blush is under 4.5:1 */
 .attention .tag { color: var(--ink); }
-.delayed { background: var(--inset); }
-.info { background: var(--surface); }
+.delayed { background: var(--glass-tint-inset); }
+.info { background: var(--glass-tint); }
 .info .tag { color: var(--action); }
