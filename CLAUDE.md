@@ -67,7 +67,7 @@ Eight pattern-specific tables: `patterns`, `designers`, `acquisitions`, `copies`
 2. Import the seed catalog (built; upload on Sources) — 194-row CSV.
 3. Enrich the backfill (top 6 sewing designers first); review queue; inline editing with manual-wins.
 4. Live intake (Resend, Gmail filter, Ravelry sync, Sources page, failure alert) — the acceptance test. (Resend webhook, pipeline, Shopify parser, Sources panel and nightly alert built; Claude Haiku reader for unfamiliar receipts; daily Ravelry library sync, set up in docs/setup.md §7.)
-5. Historical import (Takeout + full Ravelry sync).
+5. Historical import (Takeout + full Ravelry sync). (Takeout upload on Sources built; see docs/setup.md §7.)
 6. Browsing (grid/list, cover/drawing toggle, favorites, sorting), styled from Figma. (Built in the December 2026 sprint, with garment fallbacks, the new palette, the clock launcher and data export.)
 7. Project Studio — projects by status, and shopping goals with a fixed baseline. (Built in the December 2026 sprint.)
 

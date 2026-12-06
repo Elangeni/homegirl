@@ -13,6 +13,7 @@ import { SystemBar } from "@/ui/SystemBar";
 import { EnrichPanel } from "./EnrichPanel";
 import { RavelryPanel } from "./RavelryPanel";
 import { SeedImportForm } from "./SeedImportForm";
+import { TakeoutForm } from "./TakeoutForm";
 import styles from "./page.module.css";
 
 export const metadata: Metadata = { title: "Sources" };
@@ -283,6 +284,18 @@ export default function SourcesPage() {
             <Suspense fallback={<p className={styles.text}>&nbsp;</p>}>
               <IntakePanel />
             </Suspense>
+          </section>
+          <section className={styles.section} aria-labelledby="takeout-heading">
+            <h2 id="takeout-heading" className={styles.heading}>
+              Email history
+            </h2>
+            <p className={styles.text}>
+              Brings in patterns bought before live intake, from a Google Takeout export of your mail. Your browser reads
+              the file and sends only the emails that look like pattern purchases; the rest never leave your computer.
+              They’re read by the same readers as new receipts, a batch each night, and show under Live intake while
+              they wait. An email that was also forwarded is only counted once.
+            </p>
+            <TakeoutForm />
           </section>
           <section className={styles.section} aria-labelledby="ravelry-heading">
             <h2 id="ravelry-heading" className={styles.heading}>
