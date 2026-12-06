@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { requireOwner } from "@/lib/auth";
 import { enrichmentStatus } from "@/lib/enrich/status";
 import { intakeStatus } from "@/lib/intake/status";
+import { ravelryStatus } from "@/lib/ravelry/status";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { Notice } from "@/ui/Notice";
 import { BackLink } from "@/ui/BackLink";
@@ -10,6 +11,7 @@ import { PageContent } from "@/ui/PageContent";
 import { PageHeader } from "@/ui/PageHeader";
 import { SystemBar } from "@/ui/SystemBar";
 import { EnrichPanel } from "./EnrichPanel";
+import { RavelryPanel } from "./RavelryPanel";
 import { SeedImportForm } from "./SeedImportForm";
 import { TakeoutForm } from "./TakeoutForm";
 import styles from "./page.module.css";
@@ -195,6 +197,48 @@ async function IntakePanel() {
   );
 }
 
+async function RavelrySection() {
+  const status = await ravelryStatus();
+  if (!status) return null;
+  const { configured, filed, patterns, lastRun } = status;
+  if (!configured) {
+    return (
+      <Notice tone="delayed" tag="Setup needed" title="Ravelry isn’t connected yet">
+        Still to set in Vercel: RAVELRY_API_USERNAME, RAVELRY_API_PASSWORD and RAVELRY_USERNAME. See docs/setup.md, “Ravelry”.
+      </Notice>
+    );
+  }
+  const s = lastRun?.summary;
+  return (
+    <div className={styles.status}>
+      <dl className={styles.stats}>
+        {(
+          [
+            ["Library items filed", filed, s ? `of ${s.libraryItems} on Ravelry` : "so far"],
+            ["Patterns from Ravelry", patterns, "in the library"],
+            ["Still to file", s?.remaining ?? 0, s?.remaining ? "next run continues" : "all caught up"],
+          ] as [string, number, string][]
+        ).map(([label, value, note]) => (
+          <div key={label} className={styles.stat}>
+            <dt>{label}</dt>
+            <dd>
+              <span className={styles.statValue}>{value}</span> <span className={styles.statNote}>{note}</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className={styles.text}>
+        {lastRun
+          ? lastRun.error
+            ? `The sync on ${when(lastRun.at)} failed: ${lastRun.error.replace(/^Ravelry: /, "")}`
+            : `Last synced ${when(lastRun.at)}: ${s?.processed ?? 0} items filed, ${s?.newPatterns ?? 0} new patterns, ${s?.covers ?? 0} covers.`
+          : "It hasn’t run on its own yet; it runs with the nightly run, or now with the button."}
+      </p>
+      <RavelryPanel configured={configured} />
+    </div>
+  );
+}
+
 export default function SourcesPage() {
   return (
     <>
@@ -252,6 +296,19 @@ export default function SourcesPage() {
               they wait. An email that was also forwarded is only counted once.
             </p>
             <TakeoutForm />
+          </section>
+          <section className={styles.section} aria-labelledby="ravelry-heading">
+            <h2 id="ravelry-heading" className={styles.heading}>
+              Ravelry
+            </h2>
+            <p className={styles.text}>
+              Your Ravelry library is checked every night, so knitting and crochet patterns you buy or add there arrive
+              even without an email. Details and the cover come from the pattern’s Ravelry page; PDFs stay in your Ravelry
+              library and are linked, not copied. Homegirl only reads from Ravelry, never changes anything there.
+            </p>
+            <Suspense fallback={<p className={styles.text}>&nbsp;</p>}>
+              <RavelrySection />
+            </Suspense>
           </section>
         </div>
       </PageContent>

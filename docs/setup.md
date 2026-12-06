@@ -141,6 +141,17 @@ Brings in patterns bought before live intake was set up.
 
 Uploading the same file twice changes nothing. An email that was also forwarded stays a single source.
 
+### Ravelry
+
+The nightly run reads your Ravelry library, so knitting and crochet patterns bought or added there arrive without an email. It only reads; it never changes anything on Ravelry.
+
+1. Read the Developer Agreement at [ravelry.com/pro/developer](https://www.ravelry.com/pro/developer) (signed in), and create an app there.
+2. Create **Basic Auth – personal account access** credentials. The "read only" kind can't see your library.
+3. In Vercel (Production), add `RAVELRY_API_USERNAME` (the access key), `RAVELRY_API_PASSWORD` (the personal key, not the secret key) and `RAVELRY_USERNAME` (your Ravelry username). Redeploy.
+4. On **Settings → Sources → Ravelry**, press **Sync Ravelry now** for the first full sync, or let the nightly runs work through it. A large library takes a few nights; each run continues where the last one stopped.
+
+What arrives: each library item becomes a source. Each knitting or crochet pattern in it gets a library entry, keyed by its Ravelry pattern ID, with the details Ravelry states (description, category, sizes, yarn weight, yardage, gauge, needle and hook sizes) and the pattern page's lead photo as its cover. PDFs are linked to the pattern's Ravelry page, never copied. Ravelry gives no price, so prices stay blank. A pattern Ravelry marks free is filed as free, everything else as a purchase. Your own edits always win.
+
 ## 8. Devices
 
 - **Laptop and phone:** open the Vercel address and sign in once.

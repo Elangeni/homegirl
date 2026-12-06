@@ -49,7 +49,7 @@ export function proposedHash(value: unknown) {
 
 export type WriteOptions = {
   /** What kind of source the plan's sources are: seed CSV rows or emails. */
-  sourceKind?: "seed_csv_row" | "email";
+  sourceKind?: "seed_csv_row" | "email" | "ravelry";
 };
 
 /** Pattern columns the source can supply, by provenance field name. */
@@ -61,6 +61,13 @@ function patternColumns(p: PlannedPattern, craft: string): Partial<Record<Patter
     category: p.category,
     audience: p.audience,
     size_range: p.sizeRange,
+    description: p.details?.description ?? null,
+    product_url: p.details?.product_url ?? null,
+    yarn_weight: p.details?.yarn_weight ?? null,
+    yardage: p.details?.yardage ?? null,
+    needle_sizes: p.details?.needle_sizes ?? null,
+    hook_sizes: p.details?.hook_sizes ?? null,
+    gauge: p.details?.gauge ?? null,
   };
 }
 
@@ -162,7 +169,9 @@ export async function writeSeedImport(
   const existing = check<Row[]>(
     await supabase
       .from("patterns")
-      .select("id, designer_id, normalized_name, pattern_number, name, craft, category, audience, size_range")
+      .select(
+        "id, designer_id, normalized_name, pattern_number, ravelry_pattern_id, name, craft, category, audience, size_range, description, product_url, yarn_weight, yardage, needle_sizes, hook_sizes, gauge",
+      )
       .eq("owner_id", ownerId),
     "read patterns",
   );
@@ -173,8 +182,10 @@ export async function writeSeedImport(
   const byNumber = new Map<string, Row>();
   const byName = new Map<string, Row>();
   const byId = new Map<string, Row>();
+  const byRavelry = new Map<number, Row>();
   for (const p of existing) {
     byId.set(p.id as string, p);
+    if (p.ravelry_pattern_id != null) byRavelry.set(Number(p.ravelry_pattern_id), p);
     byName.set(`${p.designer_id}:${p.normalized_name}`, p);
     if (p.pattern_number) byNumber.set(`${p.designer_id}#${String(p.pattern_number).toLowerCase()}`, p);
   }
@@ -197,6 +208,7 @@ export async function writeSeedImport(
     const dId = designerId.get(p.designerKey);
     if (!dId) throw new Error(`Designer missing for ${p.name}.`);
     const hit =
+      (p.ravelryPatternId != null && byRavelry.get(p.ravelryPatternId)) ||
       (p.patternNumber && byNumber.get(`${dId}#${p.patternNumber.toLowerCase()}`)) ||
       p.aliases.map((a) => byName.get(`${dId}:${normalizeKey(a)}`)).find(Boolean) ||
       byName.get(`${dId}:${normalizeKey(p.name)}`);
@@ -209,6 +221,7 @@ export async function writeSeedImport(
         row: {
           owner_id: ownerId,
           designer_id: dId,
+          ravelry_pattern_id: p.ravelryPatternId ?? null,
           ...patternColumns(p, craftFor(p, dId)),
         },
       });
@@ -281,6 +294,8 @@ export async function writeSeedImport(
       const id = row.id as string;
       const changes: Row = {};
       const changedFields: PatternField[] = [];
+      // A pattern first seen elsewhere gains its Ravelry ID, so the next sync matches on it.
+      if (p.ravelryPatternId != null && row.ravelry_pattern_id == null) changes.ravelry_pattern_id = p.ravelryPatternId;
       for (const [field, value] of Object.entries(patternColumns(p, craftFor(p, row.designer_id as string))) as [
         PatternField,
         string | null,
@@ -293,9 +308,9 @@ export async function writeSeedImport(
         changes[field] = value;
         changedFields.push(field);
       }
-      if (changedFields.length) {
-        check(await supabase.from("patterns").update(changes).eq("id", id), `update ${p.name}`);
-        summary.updatedPatterns += 1;
+      if (Object.keys(changes).length) {
+        check(await supabase.from("patterns").update(changes).eq("id", id).eq("owner_id", ownerId), `update ${p.name}`);
+        if (changedFields.length) summary.updatedPatterns += 1;
         provenance(id, p, changedFields);
       }
     }
