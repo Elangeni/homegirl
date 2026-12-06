@@ -29,8 +29,10 @@ export type IntakeStatus = {
   recognized: { name: string; description: string }[];
   received: number;
   read: number;
-  /** Emails that weren't pattern purchases; forgotten, only counted. */
+  /** Emails that weren't purchases; forgotten, only counted. */
   ignored: number;
+  /** Shipping, delivery and cancellation emails, kept for Deliveries. */
+  updates: number;
   waiting: number;
   failed: number;
   unreadable: IntakeEmail[];
@@ -74,6 +76,7 @@ export async function intakeStatus(): Promise<IntakeStatus | null> {
     received: rows.length,
     read: rows.filter((r) => r.raw?.parsed?.kind === "receipt").length,
     ignored: rows.filter((r) => r.raw?.parsed?.kind === "ignored").length,
+    updates: rows.filter((r) => r.raw?.parsed?.kind === "purchase_update").length,
     waiting: pending.filter((j) => j.status === "pending").length,
     failed: pending.filter((j) => j.status === "failed").length,
     unreadable: rows.filter((r) => r.raw?.parsed?.kind === "unreadable").slice(0, 20).map(email),

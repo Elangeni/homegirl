@@ -2,6 +2,18 @@
 
 A running record of what landed, the decisions behind it, and what's blocked. Newest first.
 
+## December 2026, Purchases & Deliveries M1: orders from email (branch `purchases-orders`)
+
+The first of five milestones in the V2 spec. Every receipt that reaches intake becomes an order. It no longer matters whether the receipt holds a pattern.
+
+| Area | What it does | How it was checked |
+| --- | --- | --- |
+| Data | Adds `merchants`, `orders`, `order_lines` and `order_sources`, all owner-only with RLS and exported. Each write is keyed: merchant by name, order by merchant + order number (or by its email when there's none), line by title + variant. A later email fills blanks; the earliest order date stands; `manual_fields` protects hand edits. No addresses are stored. | 7 unit tests. Database tests: the Shopify fixture becomes one order with 4 lines, and pattern lines link to their acquisitions. A clothing receipt becomes an order only. Re-reading changes nothing. |
+| Intake | Receipts are filed as orders first, then their pattern lines go to Pattern Library as before. A new subject-line parser keeps shipping, delivery and cancellation emails, unread and without a model call, for M2. The model prompt (version 2) now reads any order. Version-1 readings of pattern receipts are reused, not paid for again. `PARSER_VERSION` 2 re-reads receipts filed earlier so they become orders. Their patterns aren't filed a second time, because which lines count as patterns can change once a shop is known. | The full intake suite passes against local Supabase (196 tests in all), including a shipping email for an existing order and a version-1 receipt re-read. |
+| Page | A Deliveries tile opens `/deliveries`: order history, newest first, with search by shop, item or order number. It shows no totals or spending figures; digital-only and cancelled orders are tagged. | In the browser on local data: three orders listed, search narrows to one, and a search with no match says so. |
+
+**Blocked:** Amazon and Etsy receipts are read by the Claude Haiku fallback until there's a sanitized real email of each to write a parser against. Synthetic layouts would be guesses.
+
 ## December 2026, Book Counter (branch `book-counter`)
 
 A small app, at the owner's request, that counts books finished this calendar year.

@@ -112,8 +112,13 @@ Receipts reach Homegirl by a Gmail filter that forwards them to a Resend receivi
    - **Doesn't have:** `shipped OR delivered OR "out for delivery" OR tracking`
    - Action: **Forward it to** the receiving address.
 
-   Only filtered mail is forwarded; nothing else leaves Gmail. A few ordinary receipts will slip through (a shirt with a "Pattern: Floral" option, say). Homegirl deletes those and only counts them (Sources shows "Ignored").
-7. **Claude Haiku reader (optional, paid).** Receipts from shops whose layout Homegirl doesn't recognize are read by Claude Haiku, which also decides whether an email is a pattern purchase at all. Without it, such receipts wait under Unreadable.
+   Only filtered mail is forwarded; nothing else leaves Gmail. A few ordinary receipts will slip through (a shirt with a "Pattern: Floral" option, say). Homegirl files those as orders in Deliveries and keeps them out of the library.
+   **Order emails filter (Deliveries).** Add it only once the Deliveries PR is merged and deployed. Before then, intake drops receipts that aren't pattern purchases. Create a second filter with:
+   - **Has the words:** `subject:(order OR shipped OR shipping OR "out for delivery" OR delivered OR "on its way" OR "on the way" OR arriving) -from:informeddelivery.usps.com -category:promotions`
+   - Action: **Forward it to** the same receiving address. Leave "Skip the Inbox" off.
+
+   Order confirmations become orders in Deliveries. Shipping, delivery and cancellation emails are kept, unread, for delivery tracking, which arrives in a later release. An email both filters catch is handled once. Emails that aren't purchases at all are deleted and only counted ("Ignored").
+7. **Claude Haiku reader (optional, paid).** Receipts from shops whose layout Homegirl doesn't recognize are read by Claude Haiku, which also decides whether an email is a purchase at all. Without it, such receipts wait under Unreadable.
    - Sign in at [console.anthropic.com](https://console.anthropic.com) (separate from claude.ai) and add a little prepaid credit. You can also set a spend limit there.
    - Create an API key and add it in Vercel as `ANTHROPIC_API_KEY` (Production), then redeploy. Emails that were waiting are read on the next nightly run.
    - Homegirl stops calling it once the month's spend reaches `HOMEGIRL_MODEL_MONTHLY_CAP_USD` (default US$1). A receipt costs well under a tenth of a cent. Each email is read at most once, and its reading is kept in `model_readings`.

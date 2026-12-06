@@ -103,13 +103,14 @@ async function EnrichmentStatusPanel() {
 async function IntakePanel() {
   const status = await intakeStatus();
   if (!status) return null;
-  const { address, configured, recognized, received, read, ignored, waiting, failed, unreadable, forwarding, lastNightly, model } =
+  const { address, configured, recognized, received, read, ignored, updates, waiting, failed, unreadable, forwarding, lastNightly, model } =
     status;
   const ready = Boolean(address && configured.webhook && configured.api);
   const stats: [string, number, string][] = [
     ["Emails received", received, "since setup"],
-    ["Receipts read", read, "added to the library"],
-    ["Ignored", ignored, "not pattern purchases"],
+    ["Receipts read", read, "orders and patterns filed"],
+    ["Shipping emails", updates, "kept for Deliveries"],
+    ["Ignored", ignored, "not purchases"],
     ["Waiting", waiting, "next run"],
     ["Unreadable", unreadable.length, "not read yet"],
     ["Failed", failed, "retried with backoff"],
@@ -125,7 +126,7 @@ async function IntakePanel() {
     <div className={styles.status}>
       {ready ? (
         <p className={styles.text}>
-          Forwarding address: <strong>{address}</strong>. A Gmail filter sends pattern receipts here.
+          Forwarding address: <strong>{address}</strong>. Gmail filters send pattern receipts and order emails here.
         </p>
       ) : (
         <Notice tone="delayed" tag="Setup needed" title="Live intake isn’t connected yet">

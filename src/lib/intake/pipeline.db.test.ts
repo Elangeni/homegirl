@@ -33,6 +33,12 @@ describe.skipIf(!enabled)("live intake against Postgres", () => {
   // Message ids carry the run so repeated test runs don't collide with each other.
   const emails: Record<string, InboundMessage> = {
     [`em-shop-${run}`]: { ...shopify, messageId: `shop-${run}@example.com` },
+    [`em-ship-${run}`]: {
+      ...shopify,
+      messageId: `ship-${run}@example.com`,
+      subject: "A shipment from order #EX1001 is on the way",
+      receivedAt: "2026-12-06T09:00:00.000Z",
+    },
     [`em-gmail-${run}`]: { ...gmail, messageId: `gmail-${run}@example.com` },
     [`em-unknown-${run}`]: unreadable,
   };
@@ -61,8 +67,8 @@ describe.skipIf(!enabled)("live intake against Postgres", () => {
   });
 
   async function counts() {
-    const [patterns, acquisitions, sources, jobs] = await Promise.all(
-      ["patterns", "acquisitions", "sources", "jobs"].map((t) =>
+    const [patterns, acquisitions, sources, jobs, orders, lines] = await Promise.all(
+      ["patterns", "acquisitions", "sources", "jobs", "orders", "order_lines"].map((t) =>
         db.from(t).select("id", { count: "exact", head: true }).eq("owner_id", ownerId),
       ),
     );
@@ -71,6 +77,8 @@ describe.skipIf(!enabled)("live intake against Postgres", () => {
       acquisitions: acquisitions.count,
       sources: sources.count,
       jobs: jobs.count,
+      orders: orders.count,
+      lines: lines.count,
     };
   }
 
@@ -118,6 +126,39 @@ describe.skipIf(!enabled)("live intake against Postgres", () => {
     expect(acq?.every((a) => a.seller === shopify.fromName)).toBe(true);
   });
 
+  it("files the same receipt as an order, every line, with pattern lines linked to the library", async () => {
+    const { data: orders } = await db
+      .from("orders")
+      .select("order_number, ordered_on, status, expects_shipment, merchants(name, sender_domains), order_sources(role)")
+      .eq("owner_id", ownerId);
+    expect(orders).toEqual([
+      {
+        order_number: "EX1001",
+        ordered_on: "2026-12-04",
+        status: "open",
+        expects_shipment: null,
+        merchants: { name: "Example Pattern Co.", sender_domains: [shopify.from.split("@")[1]] },
+        order_sources: [{ role: "order_confirmation" }],
+      },
+    ]);
+    const { data: lines } = await db
+      .from("order_lines")
+      .select("position, title, price, is_pattern, acquisition_id")
+      .eq("owner_id", ownerId)
+      .order("position");
+    expect(lines?.map((l) => [l.title, Number(l.price), l.is_pattern])).toEqual([
+      ["Ashton Top", 14, true],
+      ["Jade Pants", 22, true],
+      ["Cotton Lawn Fabric", 18.5, false],
+      ["Bucket Hat", 0, null],
+    ]);
+    // Each line the library filed is linked to its acquisition; the fabric line isn't.
+    const linked = lines!.filter((l) => l.acquisition_id).map((l) => l.title);
+    expect(linked).toContain("Ashton Top");
+    expect(linked).toContain("Jade Pants");
+    expect(linked).not.toContain("Cotton Lawn Fabric");
+  });
+
   it("changes nothing when the same email arrives and is processed again", async () => {
     const before = await counts();
     await recordInbound(db, ownerId, event(`em-shop-${run}`));
@@ -150,6 +191,29 @@ describe.skipIf(!enabled)("live intake against Postgres", () => {
       kind: "unreadable",
     });
     expect((await counts()).patterns).toBe(before.patterns);
+  });
+
+  it("keeps a shipping email for Deliveries without filing a second purchase", async () => {
+    await recordInbound(db, ownerId, event(`em-ship-${run}`));
+    const before = await counts();
+    const summary = await processIntake(db, ownerId, { budgetMs: 20_000, resendKey: "test-key", fetcher });
+    expect(summary).toMatchObject({ failed: 0, updates: 1, read: 0 });
+    expect(await note(`em-ship-${run}`)).toMatchObject({ kind: "purchase_update", role: "shipping_notice" });
+    const { data } = await db.from("sources").select("raw_storage_path").eq("owner_id", ownerId).eq("raw->>email_id", `em-ship-${run}`).single();
+    expect(data?.raw_storage_path).toBeTruthy();
+    const after = await counts();
+    expect(after).toMatchObject({ patterns: before.patterns, acquisitions: before.acquisitions, orders: before.orders, lines: before.lines });
+  });
+
+  it("re-reads receipts filed by older parsers, changing nothing that already exists", async () => {
+    const { data: src } = await db.from("sources").select("id, raw").eq("owner_id", ownerId).eq("raw->>email_id", `em-shop-${run}`).single();
+    // As a receipt filed before orders existed: older parser version, no order yet.
+    await db.from("sources").update({ raw: { ...src!.raw, parsed: { ...src!.raw.parsed, version: 1 } } }).eq("id", src!.id);
+    await db.from("orders").delete().eq("owner_id", ownerId);
+    const before = await counts();
+    const summary = await processIntake(db, ownerId, { budgetMs: 20_000, resendKey: "test-key", fetcher });
+    expect(summary).toMatchObject({ failed: 0, read: 1, newOrders: 1, newPatterns: 0, newAcquisitions: 0 });
+    expect(await counts()).toEqual({ ...before, orders: 1, lines: 4 });
   });
 
   it("retries a failed fetch later instead of losing the email", async () => {

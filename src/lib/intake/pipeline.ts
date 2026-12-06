@@ -19,9 +19,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { normalizeKey } from "../keys";
 import { writeSeedImport } from "../seed/write";
 import { messageKey, parseFrom, type InboundMessage } from "./message";
-import { DEFAULT_MONTHLY_CAP_USD, readWithModel, receiptFromReading, type ModelCall } from "./fallback";
+import { linkAcquisitions, orderPlan, writeOrder } from "../purchases/orders";
+import { DEFAULT_MONTHLY_CAP_USD, emailText, readWithModel, receiptFromReading, type ModelCall } from "./fallback";
 import { classify, PARSER_VERSION } from "./parsers";
-import type { Classified, Receipt } from "./parsers/types";
+import type { Classified, PurchaseUpdateRole, Receipt } from "./parsers/types";
 import { receiptPlan } from "./plan";
 
 export const INBOUND_BUCKET = "inbound-email";
@@ -39,9 +40,11 @@ export type ReceivedEvent = {
 };
 
 export type ParsedNote =
-  | { kind: "receipt"; parser: string; version: number; seller: string; lines: number; patterns: number }
+  | { kind: "receipt"; parser: string; version: number; seller: string; lines: number; patterns: number; order?: boolean }
+  /** A shipping, delivery or cancellation email: the copy is kept for Deliveries (milestone 2). */
+  | { kind: "purchase_update"; version: number; role: PurchaseUpdateRole }
   | { kind: "gmail_forwarding"; version: number; confirmUrl: string | null; code: string | null; forwarder: string | null }
-  /** Not a pattern purchase: the kept copy is deleted and only this note remains. */
+  /** Not a purchase: the kept copy is deleted and only this note remains. */
   | { kind: "ignored"; version: number; reason: string }
   /** waiting: the model reader could read it later (it was off, or the month's budget was spent). */
   | { kind: "unreadable"; version: number; reason: string; waiting?: boolean };
@@ -253,6 +256,7 @@ export type ParseOutcome = {
   kind: ParsedNote["kind"];
   newPatterns: number;
   newAcquisitions: number;
+  newOrders: number;
 };
 
 async function fileReceipt(ctx: StepContext, externalId: string, receipt: Receipt) {
@@ -278,7 +282,7 @@ async function runParse(
 ): Promise<ParseOutcome> {
   if (!source.raw_storage_path) throw new Error("The email hasn't been fetched yet.");
   const message = await loadMessage(ctx.supabase, source.raw_storage_path);
-  const outcome: ParseOutcome = { kind: "unreadable", newPatterns: 0, newAcquisitions: 0 };
+  const outcome: ParseOutcome = { kind: "unreadable", newPatterns: 0, newAcquisitions: 0, newOrders: 0 };
   let note: ParsedNote;
 
   // Deterministic parsers first; the model only when none of them recognizes the email.
@@ -295,25 +299,54 @@ async function runParse(
       waiting = fallback.retryable;
     }
   }
-  if (result.kind === "receipt" && nothingButNonPatterns(result.receipt))
-    result = { kind: "ignored", reason: "Nothing on the receipt is a pattern." };
 
   if (result.kind === "receipt") {
-    const filed = await fileReceipt(ctx, source.external_id, result.receipt);
-    if (!filed.ok) note = { kind: "unreadable", version: PARSER_VERSION, reason: filed.reason };
+    const receipt = result.receipt;
+    // Every receipt is an order (Purchases), whether or not it holds a pattern.
+    const order = orderPlan(receipt, message, emailText(message));
+    const filedOrder = order ? await writeOrder(ctx.supabase, ctx.ownerId, source.id, order) : null;
+    outcome.newOrders = filedOrder?.newOrder ? 1 : 0;
+
+    // Pattern lines also go to Pattern Library, from the same source. A receipt the
+    // library already filed (before orders existed) isn't filed again: what counts as
+    // a pattern depends on which shops are known, so a second pass could add patterns.
+    const previous = source.raw.parsed;
+    const alreadyFiled = previous?.kind === "receipt";
+    let patternProblem: string | null = null;
+    let patterns = alreadyFiled ? previous.patterns : 0;
+    if (alreadyFiled) {
+      if (order && filedOrder) await linkAcquisitions(ctx.supabase, ctx.ownerId, source.id, filedOrder.orderId, order);
+    } else if (!nothingButNonPatterns(receipt)) {
+      const filed = await fileReceipt(ctx, source.external_id, receipt);
+      if (!filed.ok) patternProblem = filed.reason;
+      else {
+        patterns = filed.plan.patterns.length;
+        outcome.newPatterns = filed.summary.newPatterns;
+        outcome.newAcquisitions = filed.summary.newAcquisitions;
+        if (order && filedOrder) await linkAcquisitions(ctx.supabase, ctx.ownerId, source.id, filedOrder.orderId, order);
+      }
+    }
+
+    // With a pattern problem the order (if any) is still filed; the pattern lines wait,
+    // as an unreadable receipt does, for a parser change.
+    if (patternProblem) note = { kind: "unreadable", version: PARSER_VERSION, reason: patternProblem };
+    else if (!filedOrder && !patterns) note = { kind: "unreadable", version: PARSER_VERSION, reason: "The receipt has no seller name." };
     else {
       outcome.kind = "receipt";
-      outcome.newPatterns = filed.summary.newPatterns;
-      outcome.newAcquisitions = filed.summary.newAcquisitions;
       note = {
         kind: "receipt",
-        parser: result.receipt.parser,
+        parser: receipt.parser,
         version: PARSER_VERSION,
-        seller: result.receipt.seller,
-        lines: result.receipt.items.length,
-        patterns: filed.plan.patterns.length,
+        seller: receipt.seller,
+        lines: receipt.items.length,
+        patterns,
+        order: Boolean(filedOrder),
       };
     }
+  } else if (result.kind === "purchase_update") {
+    // Shipping, delivery and cancellation emails are kept, unread, for Deliveries.
+    outcome.kind = "purchase_update";
+    note = { kind: "purchase_update", version: PARSER_VERSION, role: result.role };
   } else if (result.kind === "gmail_forwarding") {
     outcome.kind = "gmail_forwarding";
     note = {
@@ -341,7 +374,7 @@ async function runParse(
 }
 
 /**
- * An email that isn't a pattern purchase: delete the kept copy and its sender and
+ * An email that isn't a purchase: delete the kept copy and its sender and
  * subject, keeping only a note so the same email isn't processed again.
  */
 async function forget(ctx: StepContext, source: { id: string; raw: SourceRaw; raw_storage_path: string | null }) {
@@ -355,7 +388,7 @@ async function forget(ctx: StepContext, source: { id: string; raw: SourceRaw; ra
     from: null,
     subject: null,
     received_at: source.raw.received_at,
-    parsed: { kind: "ignored", version: PARSER_VERSION, reason: "Not a pattern purchase." },
+    parsed: { kind: "ignored", version: PARSER_VERSION, reason: "Not a purchase." },
   };
   check(
     await ctx.supabase.from("sources").update({ raw, raw_storage_path: null }).eq("id", source.id),
@@ -368,9 +401,12 @@ export type IntakeSummary = {
   failed: number;
   read: number;
   unreadable: number;
-  /** Emails that weren't pattern purchases, forgotten. */
+  /** Emails that weren't purchases, forgotten. */
   ignored: number;
+  /** Shipping, delivery and cancellation emails kept for Deliveries. */
+  updates: number;
   newPatterns: number;
+  newOrders: number;
   newAcquisitions: number;
   errors: string[];
 };
@@ -400,7 +436,9 @@ export async function processIntake(
     read: 0,
     unreadable: 0,
     ignored: 0,
+    updates: 0,
     newPatterns: 0,
+    newOrders: 0,
     newAcquisitions: 0,
     errors: [],
   };
@@ -464,8 +502,10 @@ export async function processIntake(
         const outcome = await runParse(ctx, job.sources);
         if (outcome.kind === "unreadable") summary.unreadable += 1;
         else if (outcome.kind === "ignored") summary.ignored += 1;
+        else if (outcome.kind === "purchase_update") summary.updates += 1;
         else summary.read += 1;
         summary.newPatterns += outcome.newPatterns;
+        summary.newOrders += outcome.newOrders;
         summary.newAcquisitions += outcome.newAcquisitions;
       }
       check(
@@ -499,7 +539,9 @@ export async function processIntake(
 
 /**
  * Emails that couldn't be read go back in the queue once the parsers are newer than
- * they were, or, when the model reader is on, if they were waiting for it.
+ * they were, or, when the model reader is on, if they were waiting for it. Receipts
+ * read by older parsers go back too, so they're filed as orders; the keyed writers
+ * make that re-run change nothing else.
  */
 async function requeueUnreadable(supabase: SupabaseClient, ownerId: string, modelOn: boolean) {
   const sources = check<{ id: string; raw: SourceRaw | null }[]>(
@@ -508,7 +550,7 @@ async function requeueUnreadable(supabase: SupabaseClient, ownerId: string, mode
       .select("id, raw")
       .eq("owner_id", ownerId)
       .eq("kind", "email")
-      .eq("raw->parsed->>kind", "unreadable"),
+      .in("raw->parsed->>kind", ["unreadable", "receipt"]),
     "read unreadable emails",
   );
   const stale = sources
