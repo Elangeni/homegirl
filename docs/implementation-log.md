@@ -2,6 +2,20 @@
 
 A running record of what landed, the decisions behind it, and what's blocked. Newest first.
 
+## December 2026, email history from Google Takeout (branch `takeout-import`)
+
+| Area | What it does | How it was checked |
+| --- | --- | --- |
+| Reading the mailbox | `src/lib/intake/mbox.ts` reads a Takeout `.mbox` without dependencies. It splits messages and undoes `>From` escaping, unfolds headers and decodes encoded words, walks nested MIME parts, decodes base64 and quoted-printable in the stated charset, and drops attachments unread. The browser reads the file a chunk at a time, so a large mailbox never loads whole. | 6 unit tests. |
+| Choosing emails | The same words as the Gmail filter, so history is chosen like new mail. It can be turned off on the form. Only chosen emails leave the laptop, in batches of up to 40 (and under 3 MB). | Unit test. |
+| Keeping them | `recordTakeout` runs as the signed-in owner. It creates an email source keyed by Message-ID, keeps the email privately and queues its parse step. A forwarded email with the same Message-ID is left as it is. A new storage policy (`20261210000000_takeout_upload.sql`) lets the owner add files only to their own folder. | 5 database tests as the owner: kept and queued, a re-upload changes nothing, read by the nightly pipeline with the right date, a forwarded copy wins, no writing into another folder. |
+| Reading them | Unchanged: the nightly run reads them with the deterministic parsers, then Claude Haiku within its cap. | Database test. |
+
+### Known gaps
+
+- Reading is the nightly run's intake budget, about a minute a night, so a few hundred emails take a few nights.
+- 8-bit bodies in a charset other than UTF-8 are read as UTF-8. Base64 and quoted-printable bodies, the usual case, are decoded properly.
+
 ## December 2026, wording-based intake and the Claude Haiku reader (branch `haiku-receipt-reader`)
 
 The Gmail filter now matches pattern purchases by their wording, not by a list of shops, so a new seller needs no setup. Two things make that safe.
