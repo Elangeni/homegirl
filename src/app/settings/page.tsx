@@ -9,7 +9,7 @@ import { PageContent } from "@/ui/PageContent";
 import { PageHeader } from "@/ui/PageHeader";
 import { SystemBar } from "@/ui/SystemBar";
 import { signOut } from "../actions";
-import { settingsDestinations } from "../_components/destinations";
+import { settingsDestinations, shopSettings } from "../_components/destinations";
 import styles from "./page.module.css";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -31,6 +31,12 @@ export default function SettingsPage() {
             Your data
           </Eyebrow>
           <LinkList label="Your data" items={settingsDestinations} />
+        </section>
+        <section className={styles.section} aria-labelledby="settings-shop">
+          <Eyebrow as="h2" tone="muted" id="settings-shop">
+            Project Studio
+          </Eyebrow>
+          <LinkList label="Project Studio" items={shopSettings} />
         </section>
         <section className={styles.section} aria-labelledby="settings-account">
           <Eyebrow as="h2" tone="muted" id="settings-account">

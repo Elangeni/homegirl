@@ -6,7 +6,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { beforeAll, describe, expect, it } from "vitest";
 import { addToWindow, createWindow, listLedger, listWindows, readBalance, removeCommitment } from "./commitments";
 import { createProject, listProjects, setArchived, updateProject } from "./data";
-import { createReward, listRewards, redeemReward, undoRedemption } from "./rewards";
+import { createReward, listRewards, listTiers, redeemReward, undoRedemption, updateTier } from "./rewards";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const enabled = process.env.HOMEGIRL_DB_TESTS === "1" && /^http:\/\/(127\.0\.0\.1|localhost)/.test(url);
@@ -93,12 +93,23 @@ describe.skipIf(!enabled)("Project Studio, windows and XP against Postgres with 
   });
 
   it("redeems a reward once, never below zero, and can undo it", async () => {
-    const big = (await createReward(owner, ownerId, { title: "Embosser", xpCost: "70", linkUrl: "https://example.com/e" })) as { value: string };
-    const huge = (await createReward(owner, ownerId, { title: "Loom", xpCost: "500" })) as { value: string };
+    const tiers = await listTiers(owner);
+    expect(tiers.map((t) => [t.key, t.xpCost])).toEqual([
+      ["little", 30],
+      ["lovely", 60],
+      ["special", 100],
+      ["luxury", 200],
+      ["grand", 400],
+    ]);
+    const tier = (key: string) => tiers.find((t) => t.key === key)!.id;
+    expect(await createReward(owner, ownerId, { title: "No tier" })).toMatchObject({ ok: false, error: "Choose a reward tier." });
+    const big = (await createReward(owner, ownerId, { title: "Embosser", tierId: tier("lovely"), linkUrl: "https://example.com/e" })) as { value: string };
+    const huge = (await createReward(owner, ownerId, { title: "Loom", tierId: tier("grand") })) as { value: string };
+    ids.lovely = tier("lovely");
     const redemption = randomUUID();
     expect(await redeemReward(owner, redemption, big.value!)).toEqual({ ok: true });
     expect(await redeemReward(owner, redemption, big.value!)).toEqual({ ok: true });
-    expect(await balance()).toBe(10);
+    expect(await balance()).toBe(20);
     expect(await redeemReward(owner, randomUUID(), big.value!)).toMatchObject({ ok: false });
     expect(await redeemReward(owner, randomUUID(), huge.value!)).toEqual({ ok: false, error: "Not enough XP for that yet." });
 
@@ -108,10 +119,24 @@ describe.skipIf(!enabled)("Project Studio, windows and XP against Postgres with 
 
     const shop = await listRewards(owner);
     expect(shop.redeemed.map((r) => r.title)).toEqual(["Embosser"]);
+
+    // Repricing a tier moves the shelf, never what was redeemed or the ledger.
+    const shelfMate = (await createReward(owner, ownerId, { title: "Wax seal kit", tierId: ids.lovely })) as { value: string };
+    const ledgerBefore = await listLedger(owner);
+    expect(await updateTier(owner, ids.lovely, { name: "Lovely Treat", xpCost: "75" })).toEqual({ ok: true });
+    const repriced = await listRewards(owner);
+    expect(repriced.available.find((r) => r.id === shelfMate.value)?.xpCost).toBe(75);
+    expect(repriced.redeemed[0].xpCost).toBe(60);
+    expect(repriced.redeemed[0].redemption?.xpCost).toBe(60);
+    expect(await listLedger(owner)).toEqual(ledgerBefore);
+    expect(await balance()).toBe(20);
+    const direct = await owner.from("rewards").update({ xp_cost: 1 }).eq("id", shelfMate.value);
+    expect(direct.error).not.toBeNull();
     expect(await undoRedemption(owner, redemption)).toEqual({ ok: true });
     expect(await undoRedemption(owner, redemption)).toEqual({ ok: true });
     expect(await balance()).toBe(80);
-    expect((await listRewards(owner)).available.map((r) => r.title)).toContain("Embosser");
+    // Back on the shelf at its tier's current price.
+    expect((await listRewards(owner)).available.find((r) => r.title === "Embosser")?.xpCost).toBe(75);
     expect((await listLedger(owner)).map((e) => e.kind)).toContain("refund");
   });
 

@@ -1,13 +1,14 @@
 "use client";
 
 import { useActionState, useRef, useEffect } from "react";
-import type { Reward } from "@/lib/projects/rewards";
+import type { Reward, Tier } from "@/lib/projects/rewards";
 import { Button } from "@/ui/Button";
 import { addReward, removeReward, saveReward, type ShopState } from "./actions";
 import styles from "./shop.module.css";
+import { TIER_GLYPH, tierClass } from "./TierBadge";
 
-/** Title, price, product link and an image (upload or link): all a reward needs. */
-export function RewardForm({ reward }: { reward?: Reward }) {
+/** Name, tier, an image (upload or link) and an optional product link. The tier sets the price. */
+export function RewardForm({ reward, tiers }: { reward?: Reward; tiers: Tier[] }) {
   const [state, action, pending] = useActionState<ShopState, FormData>(reward ? saveReward.bind(null, reward.id) : addReward, {
     status: "idle",
   });
@@ -17,26 +18,29 @@ export function RewardForm({ reward }: { reward?: Reward }) {
   }, [state, reward]);
   return (
     <form ref={form} action={action} className={styles.form}>
-      <div className={styles.row}>
-        <label className={styles.field}>
-          <span>Title</span>
-          <input name="title" required maxLength={200} defaultValue={reward?.title} placeholder="Library embosser" className={styles.input} />
-        </label>
-        <label className={styles.field}>
-          <span>Price in XP</span>
-          <input
-            name="xpCost"
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={1000000}
-            step={1}
-            required
-            defaultValue={reward?.xpCost ?? 100}
-            className={styles.input}
-          />
-        </label>
-      </div>
+      <label className={styles.field}>
+        <span>Item name</span>
+        <input name="title" required maxLength={200} defaultValue={reward?.title} placeholder="Wax seal kit" className={styles.input} />
+      </label>
+      <fieldset className={styles.tierPicker}>
+        <legend>Reward tier</legend>
+        {tiers.map((t, i) => (
+          <label key={t.id} className={`${tierClass} ${styles.tierOption}`} data-tier={t.key}>
+            <input
+              type="radio"
+              name="tierId"
+              value={t.id}
+              required
+              defaultChecked={reward ? reward.tierId === t.id : i === 1}
+            />
+            <span className={styles.tierName}>
+              <span aria-hidden="true">{TIER_GLYPH[t.key]} </span>
+              {t.name}
+            </span>
+            <span className={styles.tierCost}>{t.xpCost} XP</span>
+          </label>
+        ))}
+      </fieldset>
       <label className={styles.field}>
         <span>
           Product link <span className={styles.hint}>(optional)</span>

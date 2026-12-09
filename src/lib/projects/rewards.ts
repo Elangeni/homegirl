@@ -1,18 +1,26 @@
 /**
- * The Whimsy Shop: rewards priced in XP. Redeeming spends XP and moves the reward to
- * the purchased history; it gives permission for a treat and never moves money.
- * Spending and refunds run in the database, in one transaction each.
+ * The Whimsy Shop: rewards priced by tier. A reward's XP cost is its tier's, set by the
+ * database; changing a tier reprices the rewards on the shelf, never redeemed ones.
+ * Redeeming spends XP and moves the reward to the purchased history; it gives
+ * permission for a treat and never moves money. Spending and refunds run in the
+ * database, in one transaction each.
  */
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { BUCKET, IMAGE_TYPES } from "../enrich/apply";
 import type { Result } from "./data";
-import { cleanUrl, MAX_REWARD_COST, parseXp } from "./xp";
+import { cleanUrl, MAX_REWARD_COST, parseXp, type TierKey } from "./xp";
+
+export type Tier = { id: string; key: TierKey; name: string; xpCost: number };
 
 export type Reward = {
   id: string;
   title: string;
+  /** The tier's cost while on the shelf; the price paid once redeemed. */
   xpCost: number;
+  tierId: string;
+  tierKey: TierKey;
+  tierName: string;
   linkUrl: string | null;
   imageUrl: string | null;
   imagePath: string | null;
@@ -35,10 +43,13 @@ type RewardRow = {
   image_url: string | null;
   image_path: string | null;
   created_at: string;
+  tier_id: string;
+  reward_tiers: { key: TierKey; name: string } | null;
   reward_redemptions: { id: string; xp_cost: number; redeemed_at: string; reversed_at: string | null }[];
 };
 
-const COLUMNS = "id, title, xp_cost, link_url, image_url, image_path, created_at, reward_redemptions(id, xp_cost, redeemed_at, reversed_at)";
+const COLUMNS =
+  "id, title, xp_cost, link_url, image_url, image_path, created_at, tier_id, reward_tiers(key, name), reward_redemptions(id, xp_cost, redeemed_at, reversed_at)";
 
 function toReward(r: RewardRow): Reward {
   const live = r.reward_redemptions.find((x) => !x.reversed_at);
@@ -46,6 +57,9 @@ function toReward(r: RewardRow): Reward {
     id: r.id,
     title: r.title,
     xpCost: r.xp_cost,
+    tierId: r.tier_id,
+    tierKey: r.reward_tiers?.key ?? "little",
+    tierName: r.reward_tiers?.name ?? "",
     linkUrl: r.link_url,
     imageUrl: r.image_url,
     imagePath: r.image_path,
@@ -71,7 +85,33 @@ export async function getReward(supabase: SupabaseClient, id: string): Promise<R
   return data ? toReward(data as unknown as RewardRow) : null;
 }
 
-export type RewardInput = { title?: unknown; xpCost?: unknown; linkUrl?: unknown; imageUrl?: unknown };
+/** The five tiers, cheapest first, made on first use. */
+export async function listTiers(supabase: SupabaseClient): Promise<Tier[]> {
+  const ensured = await supabase.rpc("ensure_reward_tiers");
+  fail("set up the reward tiers", ensured.error);
+  const { data, error } = await supabase.from("reward_tiers").select("id, key, name, xp_cost").order("position");
+  fail("read the reward tiers", error);
+  return ((data ?? []) as { id: string; key: TierKey; name: string; xp_cost: number }[]).map((t) => ({
+    id: t.id,
+    key: t.key,
+    name: t.name,
+    xpCost: t.xp_cost,
+  }));
+}
+
+/** Renames or reprices a tier. Rewards on its shelf follow; redeemed ones and the ledger don't. */
+export async function updateTier(supabase: SupabaseClient, id: string, input: { name: unknown; xpCost: unknown }): Promise<Result> {
+  if (!UUID.test(id)) return { ok: false, error: "That tier doesn't exist." };
+  const name = typeof input.name === "string" ? input.name.replace(/\s+/g, " ").trim() : "";
+  if (!name || name.length > 60) return { ok: false, error: "Give each tier a name (60 characters at most)." };
+  const cost = parseXp(input.xpCost, { max: MAX_REWARD_COST });
+  if (cost === null) return { ok: false, error: "A tier's cost is a whole number of XP, from 1 to 1,000,000." };
+  const { data, error } = await supabase.from("reward_tiers").update({ name, xp_cost: cost }).eq("id", id).select("id");
+  fail("save the tier", error);
+  return data?.length ? { ok: true } : { ok: false, error: "That tier doesn't exist." };
+}
+
+export type RewardInput = { title?: unknown; tierId?: unknown; linkUrl?: unknown; imageUrl?: unknown };
 
 export function cleanRewardInput(input: RewardInput): Result<Record<string, unknown>> {
   const out: Record<string, unknown> = {};
@@ -79,9 +119,9 @@ export function cleanRewardInput(input: RewardInput): Result<Record<string, unkn
   if (!title) return { ok: false, error: "Give the reward a title." };
   if (title.length > 200) return { ok: false, error: "That title is too long (200 characters at most)." };
   out.title = title;
-  const cost = parseXp(input.xpCost, { max: MAX_REWARD_COST });
-  if (cost === null) return { ok: false, error: "The price is a whole number of XP, from 1 to 1,000,000." };
-  out.xp_cost = cost;
+  const tierId = typeof input.tierId === "string" ? input.tierId.trim() : "";
+  if (!UUID.test(tierId)) return { ok: false, error: "Choose a reward tier." };
+  out.tier_id = tierId;
   const link = cleanUrl(input.linkUrl);
   if (link === undefined) return { ok: false, error: "The product link should start with https:// (or http://)." };
   out.link_url = link;
@@ -99,6 +139,7 @@ export async function createReward(supabase: SupabaseClient, ownerId: string, in
     .insert({ owner_id: ownerId, ...cleaned.value })
     .select("id")
     .single();
+  if (error?.code === "P0001") return { ok: false, error: error.message };
   fail("add the reward", error);
   return { ok: true, value: (data as { id: string }).id };
 }
@@ -107,6 +148,7 @@ export async function updateReward(supabase: SupabaseClient, id: string, input: 
   const cleaned = cleanRewardInput(input);
   if (!cleaned.ok) return cleaned;
   const { data, error } = await supabase.from("rewards").update(cleaned.value!).eq("id", id).select("id");
+  if (error?.code === "P0001") return { ok: false, error: error.message };
   fail("save the reward", error);
   return data?.length ? { ok: true } : { ok: false, error: "That reward doesn't exist." };
 }

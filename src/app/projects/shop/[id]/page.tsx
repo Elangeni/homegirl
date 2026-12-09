@@ -14,16 +14,16 @@ export const metadata: Metadata = { title: "Edit reward" };
 
 async function Edit({ params }: { params: PageProps<"/projects/shop/[id]">["params"] }) {
   const { id } = await params;
-  const reward = await readReward(id);
+  const { reward, tiers } = await readReward(id);
   if (!reward) notFound();
   return (
     <>
-      <PageHeader eyebrow="Whimsy Shop" title={reward.title} />
+      <PageHeader eyebrow={`Whimsy Shop · ${reward.tierName}`} title={reward.title} />
       <div className={styles.editLayout}>
         <div className={styles.frame}>
           <RewardImage reward={reward} />
         </div>
-        <RewardForm reward={reward} />
+        <RewardForm reward={reward} tiers={tiers} />
       </div>
     </>
   );
