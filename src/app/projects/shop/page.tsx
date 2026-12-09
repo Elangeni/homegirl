@@ -8,8 +8,9 @@ import { Eyebrow } from "@/ui/Eyebrow";
 import { PageContent } from "@/ui/PageContent";
 import { PageHeader } from "@/ui/PageHeader";
 import { SystemBar } from "@/ui/SystemBar";
-import { ClaimedCard, RewardCard } from "./RewardCard";
+import { ClaimedCard } from "./RewardCard";
 import { RewardForm } from "./RewardForm";
+import { Shelf } from "./Shelf";
 import styles from "./shop.module.css";
 
 export const metadata: Metadata = { title: "Whimsy Shop" };
@@ -45,7 +46,7 @@ function Ledger({ entries }: { entries: LedgerEntry[] }) {
 }
 
 async function Shop() {
-  const { balance, available, redeemed, ledger } = await readShop();
+  const { balance, available, redeemed, ledger, tiers } = await readShop();
   return (
     <>
       <section className={styles.purse} aria-label="Your XP">
@@ -62,20 +63,19 @@ async function Shop() {
         <Eyebrow as="h2" tone="muted" id="shelf">
           On the shelf ({available.length})
         </Eyebrow>
-        {available.length ? (
-          <ul className={styles.shelf}>
-            {available.map((r) => (
-              <RewardCard key={r.id} reward={r} balance={balance} />
-            ))}
-          </ul>
-        ) : (
-          <p className={styles.muted}>The shelf is empty. Add a treat you’d love below.</p>
-        )}
+        <Shelf rewards={available} tiers={tiers} balance={balance} />
       </section>
 
       <details className={styles.drawer} open={!available.length && !redeemed.length}>
         <summary>Add a reward</summary>
-        <RewardForm />
+        <RewardForm tiers={tiers} />
+        <p className={styles.muted}>
+          The tier sets the price. Tier names and prices are in{" "}
+          <Link href="/settings/reward-tiers" className={styles.link}>
+            Settings
+          </Link>
+          .
+        </p>
       </details>
 
       {redeemed.length ? (

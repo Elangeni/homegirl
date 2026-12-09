@@ -109,8 +109,15 @@
   box-shadow: var(--glass-highlight), var(--glass-shadow-lift);
 }
 
-.affordable {
-  border: 2px solid var(--accent);
+/* The tier colors a band under the picture; out-of-reach pictures rest a little. */
+.card .frame {
+  border-bottom: 6px solid var(--tier-fill, var(--inset));
+}
+
+.reaching .image,
+.reaching .placeholder {
+  filter: saturate(0.55);
+  opacity: 0.8;
 }
 
 .frame {
@@ -123,6 +130,11 @@
 
 .card .frame {
   border-radius: 0;
+}
+
+.cardBody > :first-child {
+  align-self: flex-start;
+  margin-bottom: 2px;
 }
 
 .image {
@@ -172,8 +184,15 @@
   font-size: 0.8em;
 }
 
-.affordable .price {
-  background: var(--accent);
+/* A plain title tile wears its tier's colors. */
+.card .placeholder {
+  background: var(--tier-fill, var(--surface));
+  color: var(--tier-ink, var(--ink));
+}
+
+.reaching .price {
+  color: var(--muted);
+  border-style: dashed;
 }
 
 .cardBody {
@@ -508,4 +527,100 @@
     transition: none;
     transform: none;
   }
+}
+
+/* Storefront filters */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 14px;
+  background: var(--glass-fill-strong);
+  color: var(--ink);
+  border: 1px solid rgb(41 37 36 / 0.16);
+  border-radius: var(--radius-pill);
+  font: inherit;
+  font-weight: 600;
+  font-size: var(--type-label-size);
+  cursor: pointer;
+}
+
+.chip[aria-pressed="true"] {
+  background: var(--tier-fill, var(--charcoal));
+  color: var(--tier-ink, var(--vanilla));
+  border: var(--tier-edge, 1.5px solid var(--charcoal));
+}
+
+.chip:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.filterGap {
+  flex-basis: 12px;
+}
+
+/* Tier picker on the reward form: one card per tier. */
+.tierPicker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tierPicker legend {
+  margin-bottom: 6px;
+  font-weight: 600;
+  font-size: var(--type-label-size);
+}
+
+.tierOption {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 64px;
+  padding: 10px 12px;
+  background: var(--tier-fill);
+  color: var(--tier-ink);
+  border: var(--tier-edge);
+  border-radius: var(--radius-m);
+  cursor: pointer;
+}
+
+.tierOption input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tierOption:has(input:checked) {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.tierOption:has(input:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: 4px;
+}
+
+.tierName {
+  font-weight: 600;
+  font-size: var(--type-label-size);
+}
+
+.tierCost {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--type-tile-size);
 }

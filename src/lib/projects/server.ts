@@ -3,7 +3,7 @@ import { requireOwner } from "../auth";
 import { createSupabaseServerClient } from "../supabase/server";
 import { listLedger, listWindows, readBalance, type CommitmentWindow } from "./commitments";
 import { getProject, listProjects, type Project } from "./data";
-import { getReward, listRewards, type Reward } from "./rewards";
+import { getReward, listRewards, listTiers, type Reward, type Tier } from "./rewards";
 import type { LedgerEntry } from "./xp";
 
 /** Data-access entry points for pages: each checks the owner first. */
@@ -53,16 +53,26 @@ export async function readWindows(): Promise<{ windows: CommitmentWindow[]; unco
   return { windows, uncommitted: projects.filter((p) => !p.commitment) };
 }
 
-export async function readShop(): Promise<{ balance: number; available: Reward[]; redeemed: Reward[]; ledger: LedgerEntry[] }> {
+export async function readShop(): Promise<{ balance: number; available: Reward[]; redeemed: Reward[]; ledger: LedgerEntry[]; tiers: Tier[] }> {
   const owner = await requireOwner();
   const supabase = await createSupabaseServerClient();
-  if (!supabase) return { balance: 0, available: [], redeemed: [], ledger: [] };
+  if (!supabase) return { balance: 0, available: [], redeemed: [], ledger: [], tiers: [] };
+  // Tiers first: they're made on first use, and rewards refer to them.
+  const tiers = await listTiers(supabase);
   const [balance, rewards, ledger] = await Promise.all([readBalance(supabase, owner.id), listRewards(supabase), listLedger(supabase)]);
-  return { balance, ...rewards, ledger };
+  return { balance, ...rewards, ledger, tiers };
 }
 
-export async function readReward(id: string): Promise<Reward | null> {
+export async function readReward(id: string): Promise<{ reward: Reward | null; tiers: Tier[] }> {
   await requireOwner();
   const supabase = await createSupabaseServerClient();
-  return supabase ? getReward(supabase, id) : null;
+  if (!supabase) return { reward: null, tiers: [] };
+  const tiers = await listTiers(supabase);
+  return { reward: await getReward(supabase, id), tiers };
+}
+
+export async function readTiers(): Promise<Tier[]> {
+  await requireOwner();
+  const supabase = await createSupabaseServerClient();
+  return supabase ? listTiers(supabase) : [];
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { affordability, cleanUrl, momentFor, parseXp, windowSummary, windowTitle, type LedgerEntry } from "./xp";
+import { affordability, cleanUrl, DEFAULT_TIERS, filterShelf, momentFor, parseXp, windowSummary, windowTitle, type LedgerEntry } from "./xp";
 
 describe("window summary", () => {
   const commitments = [
@@ -114,5 +114,29 @@ describe("celebrations", () => {
     expect(momentFor([entry("correction", -20, "Reopened: Jacket")], windows, 0)).toBeNull();
     expect(momentFor([entry("redemption", -70, "Embosser")], windows, 0)).toBeNull();
     expect(momentFor([], windows, 0)).toBeNull();
+  });
+});
+
+describe("reward tiers", () => {
+  it("start with the five tiers, cheapest first", () => {
+    expect(DEFAULT_TIERS.map((t) => `${t.name} ${t.xpCost}`)).toEqual([
+      "Little Indulgence 30",
+      "Lovely Treat 60",
+      "Special Treasure 100",
+      "Luxury Reward 200",
+      "Grand Reward 400",
+    ]);
+  });
+
+  it("filter the shelf by tier and by what the balance covers", () => {
+    const shelf = [
+      { id: "a", tierKey: "lovely" as const, xpCost: 60 },
+      { id: "b", tierKey: "lovely" as const, xpCost: 60 },
+      { id: "c", tierKey: "special" as const, xpCost: 100 },
+    ];
+    expect(filterShelf(shelf, 80, { tier: "all", affordable: false }).map((r) => r.id)).toEqual(["a", "b", "c"]);
+    expect(filterShelf(shelf, 80, { tier: "special", affordable: false }).map((r) => r.id)).toEqual(["c"]);
+    expect(filterShelf(shelf, 80, { tier: "all", affordable: true }).map((r) => r.id)).toEqual(["a", "b"]);
+    expect(filterShelf(shelf, 80, { tier: "special", affordable: true })).toEqual([]);
   });
 });

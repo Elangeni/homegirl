@@ -13,3 +13,5 @@ export const settingsDestinations = [
   { href: "/review", label: "Review imports", iconSrc: "/icons/review.svg" },
   { href: "/export", label: "Data export", iconSrc: "/icons/export.svg" },
 ];
+
+export const shopSettings = [{ href: "/settings/reward-tiers", label: "Whimsy Shop reward tiers", iconSrc: "/icons/reward-tiers.svg" }];
