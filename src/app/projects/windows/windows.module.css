@@ -1,0 +1,381 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px;
+  border-radius: var(--radius-l);
+  background: var(--glass-tint);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-highlight), var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+.panelDone {
+  background: var(--glass-tint-accent);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 6px 16px;
+}
+
+.kicker {
+  font-weight: 600;
+  font-size: var(--type-micro-size);
+  line-height: var(--type-micro-line);
+  letter-spacing: var(--type-micro-track);
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--type-title-size);
+  line-height: var(--type-title-line);
+  letter-spacing: var(--type-title-track);
+  overflow-wrap: anywhere;
+}
+
+.nameLink {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.nameLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.count {
+  font-size: var(--type-body-size);
+}
+
+.count strong {
+  font-family: var(--font-display);
+  font-size: var(--type-title-size);
+}
+
+/* Commitments as beads on a thread, ending in the bonus star. */
+.beads {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.bead,
+.beadDone {
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+}
+
+.bead {
+  background: rgb(255 255 255 / 0.45);
+}
+
+.beadDone {
+  background: var(--accent);
+  box-shadow: inset 0 -3px 0 rgb(41 37 36 / 0.12), inset 0 2px 0 rgb(255 255 255 / 0.6);
+  animation: settle 420ms cubic-bezier(0.2, 0.9, 0.3, 1.4) both;
+}
+
+.star,
+.starDone {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-left: 4px;
+  border: 1.5px dashed var(--ink);
+  border-radius: 50%;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--muted);
+}
+
+.starDone {
+  border-style: solid;
+  background: var(--accent-soft);
+  color: var(--ink);
+  animation: settle 520ms cubic-bezier(0.2, 0.9, 0.3, 1.4) both;
+}
+
+@keyframes settle {
+  from {
+    transform: scale(0.6);
+  }
+}
+
+.xp {
+  font-size: var(--type-small-size);
+  line-height: 26px;
+  color: var(--ink);
+}
+
+.coin {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 9px;
+  background: var(--accent);
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius-pill);
+  font-family: var(--font-display);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.coin::before {
+  content: "✦";
+  font-size: 0.8em;
+}
+
+.more {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  margin: -8px 0 -10px;
+  font-weight: 600;
+  font-size: var(--type-label-size);
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .beadDone,
+  .starDone {
+    animation: none;
+  }
+}
+
+/* Forms and lists on the window pages */
+
+.page {
+  gap: 24px;
+  max-width: 880px;
+}
+
+.muted {
+  font-size: var(--type-small-size);
+  line-height: var(--type-small-line);
+  color: var(--muted);
+}
+
+.link {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+@media (max-width: 560px) {
+  .row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 600;
+  font-size: var(--type-label-size);
+  color: var(--ink);
+}
+
+.hint {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.input {
+  width: 100%;
+  min-height: var(--target-min);
+  padding: 8px 12px;
+  background: var(--glass-fill-strong);
+  border: 1px solid rgb(41 37 36 / 0.14);
+  border-radius: var(--radius-s);
+  font-family: var(--font-text);
+  font-size: var(--type-body-size);
+  color: var(--ink);
+}
+
+.input:focus-visible {
+  outline: none;
+  border: 2px solid var(--ink);
+  padding: 7px 11px;
+}
+
+.picker {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.picker legend {
+  margin-bottom: 6px;
+  font-weight: 600;
+  font-size: var(--type-label-size);
+}
+
+.pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  min-height: 56px;
+  padding: 6px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.pickLabel {
+  display: flex;
+  flex: 1 1 220px;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--target-min);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pickLabel input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--charcoal);
+}
+
+.pickMeta {
+  display: block;
+  font-weight: 400;
+  font-size: var(--type-small-size);
+  color: var(--muted);
+}
+
+.xpSelect {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--type-small-size);
+}
+
+.xpSelect .input {
+  width: auto;
+  min-width: 0;
+}
+
+.xpNumber {
+  width: 96px !important;
+}
+
+.finished summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--target-min);
+  font-weight: 600;
+  font-size: var(--type-label-size);
+  cursor: pointer;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.error {
+  padding: 6px 10px;
+  background: var(--accent-soft);
+  border-radius: var(--radius-s);
+  font-size: var(--type-small-size);
+  color: var(--ink);
+}
+
+.note {
+  font-size: var(--type-small-size);
+  color: var(--ink);
+}
+
+.commitments {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.commitment {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  min-height: 56px;
+  padding: 6px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.commitmentText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.commitmentName {
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.done {
+  font-weight: 600;
+}
+
+.textButton {
+  min-height: var(--target-min);
+  padding: 0 4px;
+  background: none;
+  border: 0;
+  font: inherit;
+  font-size: var(--type-small-size);
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.textButton:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.pastList {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}

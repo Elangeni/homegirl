@@ -7,7 +7,7 @@ The source of truth is the living spec: **Homegirl V1 Spec: Shell and Pattern Li
 
 A personal operating system that keeps an organized, continuously updated record of the things the owner owns, makes, plans and manages, with minimal intervention. It should work for its owner, not create more work.
 
-**V1 = the Homegirl shell + Pattern Library** (sewing, knitting, crochet patterns) **+ Project Studio** (a light list of craft projects and shopping goals; added in the December 2026 sprint) **+ Book Counter** (a tally of books finished this year, at the owner's request; one number and a + button).
+**V1 = the Homegirl shell + Pattern Library** (sewing, knitting, crochet patterns) **+ Project Studio** (a light list of craft projects, commitment windows that earn XP, and the Whimsy Shop where XP buys treats; added in the December 2026 sprint) **+ Book Counter** (a tally of books finished this year, at the owner's request; one number and a + button).
 
 Acceptance criterion: the owner buys a pattern, and by the next day it is in the library with its cover image (or line drawing) and whatever metadata exists — with no forwarding, uploading, approving, or re-logging-in after one-time setup.
 
@@ -18,7 +18,8 @@ Acceptance criterion: the owner buys a pattern, and by the next day it is in the
 - Record where every value came from. **Manual corrections always win** over later automated runs; clearing a field by hand is a manual value too.
 - Uncertain results go to a passive review queue — no notifications, no badge pressure beyond a quiet count.
 - Pattern Library organizes resources; it **never tracks progress**. No counters, timers, progress %, checklists, schedules, journals, streaks or productivity metrics.
-- Project Studio tracks only a project's status (Planned, In progress, Paused, Completed). The one aggregate it shows is a shopping goal's slot count. No row or stitch counters, timers, per-project percentages, deadlines, journals, daily logs, streaks or achievements.
+- Project Studio tracks only a project's status (Planned, In progress, Paused, Completed). The only progress it shows is how many of a commitment window's projects are finished. XP rewards completion, never speed, frequency or hours. No row or stitch counters, timers, per-project percentages, deadlines, journals, daily logs, streaks, levels, leaderboards, XP expiry or inactivity penalties.
+- The XP ledger is append-only and owned by the database: awards, reversals and spending are written by triggers and security-definer functions, the balance never goes below zero, and past projects earn XP only when the owner chooses. Redeeming a reward never moves real money.
 - Garment illustrations in `public/garments/` are presentation-only fallbacks. Never store them as covers or drawings, and never present them as a picture of a specific pattern.
 - Book Counter is only a tally: one count per local calendar year, a +, and an undo. No titles, authors, covers, goals, progress bars, logs, timers, streaks, statistics or history views.
 - All data is exportable (CSV + JSON of every table, zip of images).
@@ -43,7 +44,7 @@ The Pi, phone and laptop are independent clients; the Pi only runs Chromium in k
 
 ## Data model
 
-Eight pattern-specific tables: `patterns`, `designers`, `acquisitions`, `copies`, `resources`, `sources`, `assets`, `field_values` (+ `jobs`, `review_items`, `enrichment_runs`, `preferences`). Project Studio has `projects`, `shopping_goals`, `goal_slots` and `goal_slot_projects`: a goal's slots are its fixed baseline, and a slot earns one credit when any of its projects is completed. Book Counter has `book_tallies`: one row per press, keyed by an id the browser makes, with the local year. New tables must be added to `EXPORT_TABLES` in `src/lib/export/tables.ts` (a test enforces this). Craft is a first-class field. Format, acquisition method, collection/membership and seller are separate fields. See the spec for fields, deterministic keys and release-type handling.
+Eight pattern-specific tables: `patterns`, `designers`, `acquisitions`, `copies`, `resources`, `sources`, `assets`, `field_values` (+ `jobs`, `review_items`, `enrichment_runs`, `preferences`). Project Studio has `projects`, `commitment_windows`, `commitments` (one per project, ever, with its XP), `xp_entries` (the ledger), `rewards` and `reward_redemptions`. A window completes when every commitment holds a live award. The older `shopping_goals`, `goal_slots` and `goal_slot_projects` keep their rows for history and export but are no longer shown. Book Counter has `book_tallies`: one row per press, keyed by an id the browser makes, with the local year. New tables must be added to `EXPORT_TABLES` in `src/lib/export/tables.ts` (a test enforces this). Craft is a first-class field. Format, acquisition method, collection/membership and seller are separate fields. See the spec for fields, deterministic keys and release-type handling.
 
 ## Engineering rules
 
@@ -70,6 +71,6 @@ Eight pattern-specific tables: `patterns`, `designers`, `acquisitions`, `copies`
 4. Live intake (Resend, Gmail filter, Ravelry sync, Sources page, failure alert) — the acceptance test. (Resend webhook, pipeline, Shopify parser, Sources panel and nightly alert built; Claude Haiku reader for unfamiliar receipts; daily Ravelry library sync, set up in docs/setup.md §7.)
 5. Historical import (Takeout + full Ravelry sync). (Takeout upload on Sources built; see docs/setup.md §7.)
 6. Browsing (grid/list, cover/drawing toggle, favorites, sorting), styled from Figma. (Built in the December 2026 sprint, with garment fallbacks, the new palette, the clock launcher and data export.)
-7. Project Studio — projects by status, and shopping goals with a fixed baseline. (Built in the December 2026 sprint.)
+7. Project Studio — projects by status (built in the December 2026 sprint), then commitment windows, XP and the Whimsy Shop, replacing shopping goals.
 
 Future roadmap, not now: Purchases & Deliveries; personality, face and voice. See `docs/implementation-log.md` for what landed and what's blocked.

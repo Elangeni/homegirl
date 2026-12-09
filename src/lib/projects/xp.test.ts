@@ -1,0 +1,118 @@
+import { describe, expect, it } from "vitest";
+import { affordability, cleanUrl, momentFor, parseXp, windowSummary, windowTitle, type LedgerEntry } from "./xp";
+
+describe("window summary", () => {
+  const commitments = [
+    { xp: 10, fulfilled: true },
+    { xp: 20, fulfilled: false },
+    { xp: 40, fulfilled: true },
+  ];
+
+  it("counts finished commitments and the XP earned and still to come", () => {
+    expect(windowSummary(commitments, 50, null)).toEqual({
+      total: 3,
+      fulfilled: 2,
+      remaining: 1,
+      earned: 50,
+      available: 70,
+      bonus: 50,
+      complete: false,
+    });
+  });
+
+  it("adds the bonus to earned once the window is complete", () => {
+    const all = commitments.map((c) => ({ ...c, fulfilled: true }));
+    expect(windowSummary(all, 50, "2026-12-09T10:00:00Z")).toMatchObject({ fulfilled: 3, earned: 120, available: 0, complete: true });
+  });
+
+  it("handles an empty window", () => {
+    expect(windowSummary([], 50, null)).toMatchObject({ total: 0, earned: 0, available: 50, complete: false });
+  });
+});
+
+describe("inputs", () => {
+  it("names unnamed windows by their place", () => {
+    expect(windowTitle(null, 3)).toBe("Window 3");
+    expect(windowTitle("  ", 1)).toBe("Window 1");
+    expect(windowTitle("Winter makes", 2)).toBe("Winter makes");
+  });
+
+  it("reads whole-number XP within bounds", () => {
+    expect(parseXp("20")).toBe(20);
+    expect(parseXp(" 40 ")).toBe(40);
+    expect(parseXp("0")).toBeNull();
+    expect(parseXp("0", { allowZero: true })).toBe(0);
+    expect(parseXp("2.5")).toBeNull();
+    expect(parseXp("-5")).toBeNull();
+    expect(parseXp("100001")).toBeNull();
+    expect(parseXp(null)).toBeNull();
+  });
+
+  it("accepts only web links", () => {
+    expect(cleanUrl("")).toBeNull();
+    expect(cleanUrl("https://example.com/embosser")).toBe("https://example.com/embosser");
+    expect(cleanUrl("http://example.com/")).toBe("http://example.com/");
+    expect(cleanUrl("http://example.com/", { httpsOnly: true })).toBeUndefined();
+    expect(cleanUrl("javascript:alert(1)")).toBeUndefined();
+    expect(cleanUrl("not a url")).toBeUndefined();
+  });
+
+  it("says how far a reward is", () => {
+    expect(affordability(80, 70)).toEqual({ affordable: true, short: 0 });
+    expect(affordability(70, 70)).toEqual({ affordable: true, short: 0 });
+    expect(affordability(52, 70)).toEqual({ affordable: false, short: 18 });
+  });
+});
+
+describe("celebrations", () => {
+  const entry = (kind: LedgerEntry["kind"], amount: number, label: string): LedgerEntry => ({
+    id: label,
+    kind,
+    amount,
+    label,
+    windowId: "w1",
+    createdAt: "2026-12-09T10:00:00Z",
+  });
+  const windows = [
+    {
+      id: "w1",
+      title: "Winter",
+      summary: windowSummary(
+        [
+          { xp: 20, fulfilled: true },
+          { xp: 10, fulfilled: false },
+        ],
+        50,
+        null,
+      ),
+    },
+  ];
+
+  it("celebrates XP earned for a project with a toast", () => {
+    expect(momentFor([entry("project", 20, "Jacket")], windows, 20)).toEqual({
+      kind: "xp",
+      amount: 20,
+      label: "Jacket",
+      windowName: "Winter",
+      fulfilled: 1,
+      total: 2,
+    });
+  });
+
+  it("celebrates a finished window over the project that finished it", () => {
+    const done = [{ ...windows[0], summary: windowSummary([{ xp: 20, fulfilled: true }], 50, "2026-12-09T10:00:00Z") }];
+    expect(momentFor([entry("project", 20, "Jacket"), entry("window", 50, "Winter complete")], done, 70)).toEqual({
+      kind: "window",
+      windowName: "Winter",
+      bonus: 50,
+      earned: 70,
+      balance: 70,
+    });
+  });
+
+  it("celebrates nothing for reversals or spending", () => {
+    expect(momentFor([entry("correction", -20, "Reopened: Jacket")], windows, 0)).toBeNull();
+    expect(momentFor([entry("redemption", -70, "Embosser")], windows, 0)).toBeNull();
+    expect(momentFor([], windows, 0)).toBeNull();
+  });
+});

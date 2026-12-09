@@ -1,19 +1,23 @@
 import "server-only";
 import { requireOwner } from "../auth";
 import { createSupabaseServerClient } from "../supabase/server";
-import { getProject, listGoals, listProjects, type Goal, type Project } from "./data";
+import { listLedger, listWindows, readBalance, type CommitmentWindow } from "./commitments";
+import { getProject, listProjects, type Project } from "./data";
+import { getReward, listRewards, type Reward } from "./rewards";
+import type { LedgerEntry } from "./xp";
 
 /** Data-access entry points for pages: each checks the owner first. */
-export async function readStudio(): Promise<{ projects: Project[]; goals: Goal[]; archivedCount: number }> {
-  await requireOwner();
+export async function readStudio(): Promise<{ projects: Project[]; windows: CommitmentWindow[]; balance: number; archivedCount: number }> {
+  const owner = await requireOwner();
   const supabase = await createSupabaseServerClient();
-  if (!supabase) return { projects: [], goals: [], archivedCount: 0 };
-  const [projects, goals, archived] = await Promise.all([
+  if (!supabase) return { projects: [], windows: [], balance: 0, archivedCount: 0 };
+  const [projects, windows, balance, archived] = await Promise.all([
     listProjects(supabase),
-    listGoals(supabase),
+    listWindows(supabase),
+    readBalance(supabase, owner.id),
     supabase.from("projects").select("id", { count: "exact", head: true }).not("archived_at", "is", null),
   ]);
-  return { projects, goals, archivedCount: archived.count ?? 0 };
+  return { projects, windows, balance, archivedCount: archived.count ?? 0 };
 }
 
 export async function readArchived(): Promise<Project[]> {
@@ -38,4 +42,27 @@ export async function readProject(id: string): Promise<{ project: Project | null
       designer: p.designers?.name ?? "",
     })),
   };
+}
+
+/** Windows and the projects that could still be committed (not in any window yet). */
+export async function readWindows(): Promise<{ windows: CommitmentWindow[]; uncommitted: Project[] }> {
+  await requireOwner();
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { windows: [], uncommitted: [] };
+  const [windows, projects] = await Promise.all([listWindows(supabase), listProjects(supabase)]);
+  return { windows, uncommitted: projects.filter((p) => !p.commitment) };
+}
+
+export async function readShop(): Promise<{ balance: number; available: Reward[]; redeemed: Reward[]; ledger: LedgerEntry[] }> {
+  const owner = await requireOwner();
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { balance: 0, available: [], redeemed: [], ledger: [] };
+  const [balance, rewards, ledger] = await Promise.all([readBalance(supabase, owner.id), listRewards(supabase), listLedger(supabase)]);
+  return { balance, ...rewards, ledger };
+}
+
+export async function readReward(id: string): Promise<Reward | null> {
+  await requireOwner();
+  const supabase = await createSupabaseServerClient();
+  return supabase ? getReward(supabase, id) : null;
 }

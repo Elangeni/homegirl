@@ -5,16 +5,7 @@
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { BUCKET, IMAGE_TYPES } from "../enrich/apply";
-import {
-  goalKey,
-  goalProgress,
-  parseGoalSlots,
-  PROJECT_CRAFTS,
-  STATUSES,
-  type GoalProgress,
-  type ProjectCraft,
-  type ProjectStatus,
-} from "./model";
+import { PROJECT_CRAFTS, STATUSES, type ProjectCraft, type ProjectStatus } from "./model";
 
 export type Result<T = undefined> = { ok: true; value?: T; note?: string } | { ok: false; error: string };
 
@@ -30,18 +21,8 @@ export type Project = {
   completedAt: string | null;
   archivedAt: string | null;
   updatedAt: string;
-  /** Names of shopping goals this project can count toward. */
-  goals: string[];
-};
-
-export type Goal = {
-  id: string;
-  name: string;
-  rules: string | null;
-  closedAt: string | null;
-  createdAt: string;
-  progress: GoalProgress;
-  slots: { id: string; position: number; projects: { id: string; name: string; status: ProjectStatus; archived: boolean }[] }[];
+  /** The commitment window this project is part of, if any, and what it's worth. */
+  commitment: { windowId: string; windowName: string | null; xp: number; earned: boolean } | null;
 };
 
 type DbError = { message: string } | null;
@@ -50,7 +31,7 @@ function fail(what: string, error: DbError) {
 }
 
 const PROJECT_COLUMNS =
-  "id, name, craft, status, pattern_id, notes, image_path, completed_at, archived_at, updated_at, patterns(name), goal_slot_projects(goal_slots(shopping_goals(name)))";
+  "id, name, craft, status, pattern_id, notes, image_path, completed_at, archived_at, updated_at, patterns(name), commitments(xp, award_id, window_id, commitment_windows(name))";
 
 type ProjectRow = {
   id: string;
@@ -64,8 +45,10 @@ type ProjectRow = {
   archived_at: string | null;
   updated_at: string;
   patterns: { name: string } | null;
-  goal_slot_projects: { goal_slots: { shopping_goals: { name: string } | null } | null }[];
+  commitments: CommitmentRow | CommitmentRow[] | null;
 };
+
+type CommitmentRow = { xp: number; award_id: string | null; window_id: string; commitment_windows: { name: string | null } | null };
 
 function toProject(r: ProjectRow): Project {
   return {
@@ -80,8 +63,16 @@ function toProject(r: ProjectRow): Project {
     completedAt: r.completed_at,
     archivedAt: r.archived_at,
     updatedAt: r.updated_at,
-    goals: [...new Set(r.goal_slot_projects.map((g) => g.goal_slots?.shopping_goals?.name).filter((n): n is string => Boolean(n)))],
+    commitment: toCommitment(r.commitments),
   };
+}
+
+// A project has at most one commitment (unique project_id), which PostgREST may
+// return as an object or a one-item list.
+function toCommitment(raw: ProjectRow["commitments"]): Project["commitment"] {
+  const c = Array.isArray(raw) ? raw[0] : raw;
+  if (!c) return null;
+  return { windowId: c.window_id, windowName: c.commitment_windows?.name ?? null, xp: c.xp, earned: Boolean(c.award_id) };
 }
 
 export async function listProjects(supabase: SupabaseClient, { archived = false } = {}): Promise<Project[]> {
@@ -155,12 +146,14 @@ export async function updateProject(supabase: SupabaseClient, id: string, input:
   if (!cleaned.ok) return cleaned;
   if (!Object.keys(cleaned.value!).length) return { ok: true };
   const { data, error } = await supabase.from("projects").update(cleaned.value!).eq("id", id).select("id");
+  // The ledger refuses to go below zero, e.g. reopening a project whose XP was spent.
+  if (error?.code === "P0001") return { ok: false, error: error.message };
   fail("save the project", error);
   if (!data?.length) return { ok: false, error: "That project doesn't exist." };
   return { ok: true };
 }
 
-/** Archive hides a project from the list without deleting it; goal credit is kept. */
+/** Archive hides a project from the list without deleting it; earned XP is kept. */
 export async function setArchived(supabase: SupabaseClient, id: string, archived: boolean): Promise<Result> {
   const { data, error } = await supabase
     .from("projects")
@@ -197,93 +190,4 @@ export async function setProjectImage(
   fail("save the image", error);
   if (project.imagePath && project.imagePath !== path) await supabase.storage.from(BUCKET).remove([project.imagePath]);
   return { ok: true };
-}
-
-type GoalRow = {
-  id: string;
-  name: string;
-  rules: string | null;
-  required_slots: number;
-  closed_at: string | null;
-  created_at: string;
-  goal_slots: {
-    id: string;
-    position: number;
-    goal_slot_projects: { projects: { id: string; name: string; status: ProjectStatus; archived_at: string | null } | null }[];
-  }[];
-};
-
-export async function listGoals(supabase: SupabaseClient): Promise<Goal[]> {
-  const { data, error } = await supabase
-    .from("shopping_goals")
-    .select(
-      "id, name, rules, required_slots, closed_at, created_at, goal_slots(id, position, goal_slot_projects(projects(id, name, status, archived_at)))",
-    )
-    .order("created_at", { ascending: false });
-  fail("read shopping goals", error);
-  return ((data ?? []) as unknown as GoalRow[]).map((g) => {
-    const slots = [...g.goal_slots]
-      .sort((a, b) => a.position - b.position)
-      .map((s) => ({
-        id: s.id,
-        position: s.position,
-        projects: s.goal_slot_projects
-          .map((l) => l.projects)
-          .filter((p): p is NonNullable<typeof p> => Boolean(p))
-          .map((p) => ({ id: p.id, name: p.name, status: p.status, archived: Boolean(p.archived_at) })),
-      }));
-    return {
-      id: g.id,
-      name: g.name,
-      rules: g.rules,
-      closedAt: g.closed_at,
-      createdAt: g.created_at,
-      progress: goalProgress(slots, g.required_slots),
-      slots,
-    };
-  });
-}
-
-/**
- * Sets up a goal and its fixed slots, creating a project for each option. Keyed by
- * name: setting up the same goal again changes nothing. Later projects never join
- * a goal's slots on their own.
- */
-export async function createGoal(
-  supabase: SupabaseClient,
-  ownerId: string,
-  input: { name: unknown; rules?: unknown; required: unknown; slots: unknown },
-): Promise<Result<string>> {
-  const name = typeof input.name === "string" ? input.name.replace(/\s+/g, " ").trim() : "";
-  if (!name || name.length > 200) return { ok: false, error: "Give the goal a name (200 characters at most)." };
-  const required = Number(input.required);
-  const { slots, problems } = parseGoalSlots(typeof input.slots === "string" ? input.slots : "");
-  if (problems.length) return { ok: false, error: problems.join(" ") };
-  if (!slots.length) return { ok: false, error: "List the goal's projects, one slot per line." };
-  if (slots.length > 100) return { ok: false, error: "A goal can have up to 100 slots." };
-  if (!Number.isInteger(required) || required < 1 || required > slots.length) {
-    return { ok: false, error: `The number to complete must be between 1 and ${slots.length}.` };
-  }
-  const rules = typeof input.rules === "string" && input.rules.trim() ? input.rules.trim().slice(0, 2000) : null;
-  const { data, error } = await supabase.rpc("create_shopping_goal", {
-    p_name: name,
-    p_rules: rules,
-    p_required: required,
-    p_key: goalKey(name),
-    p_slots: slots.map((s) => s.options),
-  });
-  if ((error as { code?: string } | null)?.code === "23505") return { ok: false, error: "A goal with this name is already set up." };
-  fail("save the goal", error);
-  return { ok: true, value: data as string };
-}
-
-/** Closes a goal (its history stays) or reopens it. */
-export async function setGoalClosed(supabase: SupabaseClient, id: string, closed: boolean): Promise<Result> {
-  const { data, error } = await supabase
-    .from("shopping_goals")
-    .update({ closed_at: closed ? new Date().toISOString() : null })
-    .eq("id", id)
-    .select("id");
-  fail("update the goal", error);
-  return data?.length ? { ok: true } : { ok: false, error: "That goal doesn't exist." };
 }

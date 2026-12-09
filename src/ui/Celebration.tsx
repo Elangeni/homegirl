@@ -1,9 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import styles from "./Celebration.module.css";
 
-export type CelebrationMoment = { kind: "slot" | "goal"; goalName: string; completed: number; required: number };
+/** What happened, in words the card shows. Kept apart from the XP rules on purpose. */
+export type CelebrationMoment =
+  | { kind: "xp"; amount: number; label: string; windowName: string; fulfilled: number; total: number }
+  | { kind: "window"; windowName: string; bonus: number; earned: number; balance: number }
+  | { kind: "treat"; title: string; linkUrl: string | null };
 
 const EVENT = "homegirl:celebrate";
 
@@ -33,8 +38,8 @@ function pieces(count: number, seed: number, spread: { from: number; to: number 
   }));
 }
 
-function Confetti({ burst, kind }: { burst: number; kind: "slot" | "goal" }) {
-  const goal = kind === "goal";
+function Confetti({ burst, big }: { burst: number; big: boolean }) {
+  const goal = big;
   const list = pieces(goal ? 140 : 32, burst, goal ? { from: 0, to: 100 } : { from: 30, to: 70 }, goal);
   return (
     <div className={`${styles.confetti} ${goal ? styles.rain : styles.pop}`} aria-hidden="true">
@@ -62,9 +67,10 @@ function Confetti({ burst, kind }: { burst: number; kind: "slot" | "goal" }) {
 }
 
 /**
- * Listens for celebrations. A goal slot gets a small burst and a note that fades on
- * its own; reaching a goal gets confetti across the screen and a card to dismiss.
- * Reduced motion keeps the words and drops the confetti. Nothing is recorded.
+ * Listens for celebrations. Earning XP gets a small burst and a note that fades on its
+ * own; finishing a window or redeeming a treat gets confetti across the screen and a
+ * card to dismiss. Reduced motion keeps the words and drops the confetti. Nothing is
+ * recorded.
  */
 export function Celebrations() {
   const [moment, setMoment] = useState<(CelebrationMoment & { burst: number; motion: boolean }) | null>(null);
@@ -85,7 +91,7 @@ export function Celebrations() {
 
   useEffect(() => {
     if (!moment) return;
-    if (moment.kind === "goal") {
+    if (moment.kind !== "xp") {
       closeRef.current?.focus();
       const onKey = (e: KeyboardEvent) => e.key === "Escape" && dismiss();
       window.addEventListener("keydown", onKey);
@@ -96,23 +102,48 @@ export function Celebrations() {
   }, [moment, dismiss]);
 
   if (!moment) return null;
-  const left = Math.max(0, moment.required - moment.completed);
 
-  if (moment.kind === "goal") {
+  if (moment.kind !== "xp") {
+    const treat = moment.kind === "treat";
     return (
       <div className={styles.overlay}>
-        {moment.motion ? <Confetti burst={moment.burst} kind="goal" /> : null}
-        <section className={styles.card} role="alertdialog" aria-labelledby="celebration-title" aria-describedby="celebration-body">
-          <p className={styles.kicker}>Goal reached</p>
+        {moment.motion ? <Confetti burst={moment.burst} big /> : null}
+        <section
+          className={`${styles.card} ${treat ? styles.treatCard : ""}`}
+          role="alertdialog"
+          aria-labelledby="celebration-title"
+          aria-describedby="celebration-body"
+        >
+          <p className={styles.kicker}>{treat ? "Treat unlocked" : "Window complete"}</p>
           <h2 id="celebration-title" className={styles.title}>
-            You did it.
+            {treat ? "It’s yours." : "All done."}
           </h2>
-          <p id="celebration-body" className={styles.body}>
-            {moment.required} of {moment.required} done for “{moment.goalName}”. Shopping is open again.
-          </p>
-          <button ref={closeRef} type="button" className={styles.button} onClick={dismiss}>
-            Lovely
-          </button>
+          {treat ? (
+            <p id="celebration-body" className={styles.body}>
+              Enjoy “{moment.title}”. You’ve earned it, one finished project at a time.
+            </p>
+          ) : (
+            <p id="celebration-body" className={styles.body}>
+              Every commitment in “{moment.windowName}” is finished.{" "}
+              <span className={styles.coin}>+{moment.bonus} XP</span> bonus, {moment.earned} XP from this window in all. You have{" "}
+              {moment.balance} XP to spend.
+            </p>
+          )}
+          <div className={styles.cardActions}>
+            {treat && moment.linkUrl ? (
+              <a className={styles.button} href={moment.linkUrl} target="_blank" rel="noopener noreferrer">
+                Open the product page
+              </a>
+            ) : null}
+            {!treat ? (
+              <Link className={styles.button} href="/projects/shop" onClick={dismiss}>
+                Visit the Whimsy Shop
+              </Link>
+            ) : null}
+            <button ref={closeRef} type="button" className={styles.quietButton} onClick={dismiss}>
+              Lovely
+            </button>
+          </div>
         </section>
       </div>
     );
@@ -120,12 +151,15 @@ export function Celebrations() {
 
   return (
     <>
-      {moment.motion ? <Confetti burst={moment.burst} kind="slot" /> : null}
+      {moment.motion ? <Confetti burst={moment.burst} big={false} /> : null}
       <div className={styles.toast} role="status">
         <p className={styles.toastTitle}>
-          {left ? `${moment.completed} of ${moment.required} done` : "Another one done"}
+          <span className={styles.coin}>+{moment.amount} XP</span>
         </p>
-        <p className={styles.toastBody}>{left ? `${left} to go on “${moment.goalName}”.` : `“${moment.goalName}” is already reached.`}</p>
+        <p className={styles.toastBody}>
+          {moment.label}
+          {moment.total ? ` · ${moment.fulfilled} of ${moment.total} done in “${moment.windowName}”` : ""}
+        </p>
         <button type="button" className={styles.toastClose} onClick={dismiss} aria-label="Dismiss">
           ×
         </button>

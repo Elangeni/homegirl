@@ -23,7 +23,7 @@ async function Archived() {
             {p.name}
           </Link>
         ),
-        meta: p.goals.length ? "Still counts toward its goal if it was completed" : null,
+        meta: p.commitment?.earned ? `Its ${p.commitment.xp} XP stays earned` : null,
       }))}
     />
   );
