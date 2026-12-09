@@ -34,9 +34,9 @@ export default function SettingsPage() {
         </section>
         <section className={styles.section} aria-labelledby="settings-shop">
           <Eyebrow as="h2" tone="muted" id="settings-shop">
-            Project Studio
+            Whimsy Shop
           </Eyebrow>
-          <LinkList label="Project Studio" items={shopSettings} />
+          <LinkList label="Whimsy Shop" items={shopSettings} />
         </section>
         <section className={styles.section} aria-labelledby="settings-account">
           <Eyebrow as="h2" tone="muted" id="settings-account">

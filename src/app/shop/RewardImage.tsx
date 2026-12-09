@@ -7,7 +7,7 @@ import styles from "./shop.module.css";
  */
 export function RewardImage({ reward }: { reward: Reward }) {
   const src = reward.imagePath
-    ? `/projects/shop/image/${reward.id}?v=${encodeURIComponent(reward.imagePath.split("/").pop() ?? "")}`
+    ? `/shop/image/${reward.id}?v=${encodeURIComponent(reward.imagePath.split("/").pop() ?? "")}`
     : reward.imageUrl;
   if (!src) {
     return (

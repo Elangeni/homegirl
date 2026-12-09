@@ -7,7 +7,7 @@ The source of truth is the living spec: **Homegirl V1 Spec: Shell and Pattern Li
 
 A personal operating system that keeps an organized, continuously updated record of the things the owner owns, makes, plans and manages, with minimal intervention. It should work for its owner, not create more work.
 
-**V1 = the Homegirl shell + Pattern Library** (sewing, knitting, crochet patterns) **+ Project Studio** (a light list of craft projects, commitment windows that earn XP, and the Whimsy Shop where XP buys treats; added in the December 2026 sprint) **+ Book Counter** (a tally of books finished this year, at the owner's request; one number and a + button).
+**V1 = the Homegirl shell + Pattern Library** (sewing, knitting, crochet patterns) **+ Project Studio** (a light list of craft projects and commitment windows that earn XP; added in the December 2026 sprint) **+ Whimsy Shop** (its own app at `/shop`, where XP earned in Project Studio buys treats; its data lives with Project Studio's) **+ Book Counter** (a tally of books finished this year, at the owner's request; one number and a + button).
 
 Acceptance criterion: the owner buys a pattern, and by the next day it is in the library with its cover image (or line drawing) and whatever metadata exists — with no forwarding, uploading, approving, or re-logging-in after one-time setup.
 

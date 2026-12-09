@@ -12,7 +12,7 @@ import styles from "../shop.module.css";
 
 export const metadata: Metadata = { title: "Edit reward" };
 
-async function Edit({ params }: { params: PageProps<"/projects/shop/[id]">["params"] }) {
+async function Edit({ params }: { params: PageProps<"/shop/[id]">["params"] }) {
   const { id } = await params;
   const { reward, tiers } = await readReward(id);
   if (!reward) notFound();
@@ -29,12 +29,12 @@ async function Edit({ params }: { params: PageProps<"/projects/shop/[id]">["para
   );
 }
 
-export default function EditRewardPage(props: PageProps<"/projects/shop/[id]">) {
+export default function EditRewardPage(props: PageProps<"/shop/[id]">) {
   return (
     <>
       <SystemBar />
       <PageContent className={styles.page}>
-        <Link href="/projects/shop" className={styles.link}>
+        <Link href="/shop" className={styles.link}>
           ← Whimsy Shop
         </Link>
         <Suspense fallback={<p className={styles.muted}>Loading…</p>}>

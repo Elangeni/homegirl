@@ -73,7 +73,7 @@ async function Studio() {
   const by = (status: string) => projects.filter((p) => p.status === status);
   return (
     <>
-      <Link href="/projects/shop" className={styles.balance} aria-label={`${balance} XP. Visit the Whimsy Shop`}>
+      <Link href="/shop" className={styles.balance} aria-label={`${balance} XP. Visit the Whimsy Shop`}>
         <span className={styles.balanceCoin}>{balance} XP</span>
         <span className={styles.balanceLabel}>Whimsy Shop →</span>
       </Link>

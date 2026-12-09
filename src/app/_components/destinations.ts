@@ -5,6 +5,7 @@ export const apps = [
   { href: "/patterns", name: "Pattern Library", iconSrc: "/icons/apps/pattern-library.svg" },
   { href: "/projects", name: "Project Studio", iconSrc: "/icons/apps/project-studio.svg" },
   { href: "/books", name: "Book Counter", iconSrc: "/icons/apps/book-counter.svg" },
+  { href: "/shop", name: "Whimsy Shop", iconSrc: "/icons/apps/whimsy-shop.svg" },
   { href: "/settings", name: "Settings", iconSrc: "/icons/apps/settings.svg" },
 ];
 
@@ -14,4 +15,4 @@ export const settingsDestinations = [
   { href: "/export", label: "Data export", iconSrc: "/icons/export.svg" },
 ];
 
-export const shopSettings = [{ href: "/settings/reward-tiers", label: "Whimsy Shop reward tiers", iconSrc: "/icons/reward-tiers.svg" }];
+export const shopSettings = [{ href: "/settings/reward-tiers", label: "Reward tiers", iconSrc: "/icons/reward-tiers.svg" }];

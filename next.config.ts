@@ -10,6 +10,13 @@ const nextConfig: NextConfig = {
   env: { NEXT_PUBLIC_DEPLOYMENT_ID: deploymentId },
   // Cover uploads go through a Server Action. Vercel caps request bodies at 4.5 MB.
   experimental: { serverActions: { bodySizeLimit: "4mb" } },
+  // The Whimsy Shop moved out of Project Studio to its own app.
+  async redirects() {
+    return [
+      { source: "/projects/shop", destination: "/shop", permanent: true },
+      { source: "/projects/shop/:path*", destination: "/shop/:path*", permanent: true },
+    ];
+  },
 };
 
 export default nextConfig;

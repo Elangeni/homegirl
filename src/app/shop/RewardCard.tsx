@@ -50,7 +50,7 @@ export function RewardCard({ reward, balance }: { reward: Reward; balance: numbe
           >
             Redeem
           </button>
-          <Link href={`/projects/shop/${reward.id}`} className={styles.quietLink}>
+          <Link href={`/shop/${reward.id}`} className={styles.quietLink}>
             Edit
           </Link>
         </div>
