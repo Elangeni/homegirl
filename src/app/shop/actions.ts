@@ -65,7 +65,7 @@ export async function saveReward(id: string, _prev: ShopState, formData: FormDat
 export async function removeReward(id: string): Promise<ShopState> {
   const result = await withClient((s) => deleteReward(s, id));
   if (!result.ok) return { status: "error", message: result.error };
-  redirect("/projects/shop");
+  redirect("/shop");
 }
 
 /** Spends XP on a reward. The id is made in the browser per press, so retries spend once. */

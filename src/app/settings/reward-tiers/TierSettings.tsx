@@ -1,8 +1,8 @@
 "use client";
 
 import { useActionState } from "react";
-import { saveTiers, type ShopState } from "@/app/projects/shop/actions";
-import { TIER_GLYPH, tierClass } from "@/app/projects/shop/TierBadge";
+import { saveTiers, type ShopState } from "@/app/shop/actions";
+import { TIER_GLYPH, tierClass } from "@/app/shop/TierBadge";
 import type { Tier } from "@/lib/projects/rewards";
 import { Button } from "@/ui/Button";
 import styles from "./tiers.module.css";

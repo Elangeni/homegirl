@@ -58,6 +58,13 @@ async function Shop() {
           <span className={styles.purseLabel}>to spend on treats</span>
         </span>
       </section>
+      <p className={styles.muted}>
+        XP comes from finishing the projects in your commitment windows in{" "}
+        <Link href="/projects" className={styles.link}>
+          Project Studio
+        </Link>
+        .
+      </p>
 
       <section className={styles.section} aria-labelledby="shelf">
         <Eyebrow as="h2" tone="muted" id="shelf">
@@ -105,10 +112,7 @@ export default function WhimsyShopPage() {
       <SystemBar />
       <Celebrations />
       <PageContent className={styles.page}>
-        <Link href="/projects" className={styles.link}>
-          ← Project Studio
-        </Link>
-        <PageHeader eyebrow="Project Studio" title="Whimsy Shop." />
+        <PageHeader eyebrow="Treats, earned" title="Whimsy Shop." />
         <Suspense fallback={<p className={styles.muted}>Loading…</p>}>
           <Shop />
         </Suspense>

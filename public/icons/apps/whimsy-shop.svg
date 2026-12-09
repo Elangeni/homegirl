@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-labelledby="title">
+  <title id="title">Whimsy Shop</title>
+  <rect width="128" height="128" rx="27" fill="#FCF9EA"/>
+  <g fill="none" stroke="#292524" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M30 60v38h68V60"/>
+    <path d="M26 46h76l-4 14c-2 6-11 6-12 0-1 6-10 6-11 0-1 6-10 6-11 0-1 6-10 6-11 0-1 6-10 6-12 0z" fill="#FFBDBD"/>
+    <path d="M30 46l6-16h56l6 16"/>
+    <path d="M44 46l3-16M64 46V30M84 46l-3-16"/>
+    <rect x="54" y="74" width="20" height="24" rx="3"/>
+  </g>
+  <path d="M90 66l2.6 7.4L100 76l-7.4 2.6L90 86l-2.6-7.4L80 76l7.4-2.6z" fill="#292524"/>
+</svg>

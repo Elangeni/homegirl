@@ -136,7 +136,7 @@ export function Celebrations() {
               </a>
             ) : null}
             {!treat ? (
-              <Link className={styles.button} href="/projects/shop" onClick={dismiss}>
+              <Link className={styles.button} href="/shop" onClick={dismiss}>
                 Visit the Whimsy Shop
               </Link>
             ) : null}

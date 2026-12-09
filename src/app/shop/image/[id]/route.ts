@@ -3,7 +3,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 // A reward's uploaded image from private storage. Requires a session; row-level security
 // decides whether the reward (and so the path) is visible to this user.
-export async function GET(_request: Request, ctx: RouteContext<"/projects/shop/image/[id]">) {
+export async function GET(_request: Request, ctx: RouteContext<"/shop/image/[id]">) {
   const { id } = await ctx.params;
   const supabase = await createSupabaseServerClient();
   if (!supabase) return new Response("Not available", { status: 503 });
