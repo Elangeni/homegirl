@@ -1,0 +1,67 @@
+/*
+ * Reward tiers, from the palette alone: each climbs from quiet vanilla to charcoal.
+ *   little  — vanilla, dotted edge, a blossom
+ *   lovely  — blush, a heart
+ *   special — seafoam, a star
+ *   luxury  — coral, a diamond
+ *   grand   — charcoal with vanilla type and a crown
+ * Components read --tier-fill, --tier-ink and --tier-edge from [data-tier].
+ */
+.tier[data-tier="little"] {
+  --tier-fill: var(--inset);
+  --tier-ink: var(--ink);
+  --tier-edge: 1.5px dotted var(--ink);
+}
+
+.tier[data-tier="lovely"] {
+  --tier-fill: var(--blush);
+  --tier-ink: var(--ink);
+  --tier-edge: 1.5px solid var(--ink);
+}
+
+.tier[data-tier="special"] {
+  --tier-fill: var(--seafoam);
+  --tier-ink: var(--ink);
+  --tier-edge: 1.5px solid var(--ink);
+}
+
+.tier[data-tier="luxury"] {
+  --tier-fill: var(--coral);
+  --tier-ink: var(--ink);
+  --tier-edge: 1.5px solid var(--ink);
+}
+
+.tier[data-tier="grand"] {
+  --tier-fill: var(--charcoal);
+  --tier-ink: var(--vanilla);
+  --tier-edge: 1.5px solid var(--charcoal);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 26px;
+  padding: 0 10px;
+  background: var(--tier-fill);
+  color: var(--tier-ink);
+  border: var(--tier-edge);
+  border-radius: var(--radius-pill);
+  font-weight: 600;
+  font-size: var(--type-micro-size);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.tier[data-tier="grand"].badge {
+  box-shadow: inset 0 0 0 2px var(--charcoal), inset 0 0 0 3px var(--vanilla);
+}
+
+.glyph {
+  font-size: 1.15em;
+  line-height: 1;
+}
+
+.cost {
+  font-weight: 400;
+}

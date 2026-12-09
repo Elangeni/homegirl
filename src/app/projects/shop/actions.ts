@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireOwner } from "@/lib/auth";
 import type { Result } from "@/lib/projects/data";
-import { createReward, deleteReward, redeemReward, setRewardImage, undoRedemption, updateReward } from "@/lib/projects/rewards";
+import { createReward, deleteReward, redeemReward, setRewardImage, undoRedemption, updateReward, updateTier } from "@/lib/projects/rewards";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type ShopState = { status: "idle" } | { status: "saved"; note?: string } | { status: "error"; message: string };
@@ -31,7 +31,7 @@ function state(result: Result<unknown>, note?: string): ShopState {
 function fields(formData: FormData) {
   return {
     title: formData.get("title"),
-    xpCost: formData.get("xpCost"),
+    tierId: formData.get("tierId"),
     linkUrl: formData.get("linkUrl"),
     imageUrl: formData.get("imageUrl"),
   };
@@ -75,4 +75,16 @@ export async function redeem(redemptionId: string, rewardId: string): Promise<Sh
 
 export async function undoRedeem(redemptionId: string): Promise<ShopState> {
   return state(await withClient((s) => undoRedemption(s, redemptionId)), "Undone. The XP is back.");
+}
+
+/** Settings: renames and reprices the tiers. Each row of the form is one tier. */
+export async function saveTiers(_prev: ShopState, formData: FormData): Promise<ShopState> {
+  const result = await withClient(async (s) => {
+    for (const id of formData.getAll("tier")) {
+      const saved = await updateTier(s, String(id), { name: formData.get(`name:${id}`), xpCost: formData.get(`cost:${id}`) });
+      if (!saved.ok) return saved;
+    }
+    return { ok: true };
+  });
+  return state(result, "Saved. Rewards on the shelf now cost their tier’s price.");
 }

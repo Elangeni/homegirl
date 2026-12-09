@@ -29,6 +29,7 @@ export const EXPORT_TABLES: { name: string; order: string[] }[] = [
   { name: "book_tallies", order: ["id"] },
   { name: "commitment_windows", order: ["id"] },
   { name: "commitments", order: ["id"] },
+  { name: "reward_tiers", order: ["id"] },
   { name: "rewards", order: ["id"] },
   { name: "reward_redemptions", order: ["id"] },
   { name: "xp_entries", order: ["id"] },

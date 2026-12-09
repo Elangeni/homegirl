@@ -7,6 +7,7 @@ import { affordability } from "@/lib/projects/xp";
 import { celebrate } from "@/ui/Celebration";
 import { redeem, undoRedeem, type ShopState } from "./actions";
 import { RewardImage } from "./RewardImage";
+import { TierBadge, tierClass } from "./TierBadge";
 import styles from "./shop.module.css";
 
 /** A reward on the shelf: its price, whether it's within reach, and Redeem. */
@@ -28,14 +29,15 @@ export function RewardCard({ reward, balance }: { reward: Reward; balance: numbe
   };
 
   return (
-    <li className={`${styles.card} ${affordable ? styles.affordable : ""}`}>
+    <li className={`${tierClass} ${styles.card} ${affordable ? styles.affordable : styles.reaching}`} data-tier={reward.tierKey}>
       <div className={styles.frame}>
         <RewardImage reward={reward} />
         <span className={styles.price}>{reward.xpCost} XP</span>
       </div>
       <div className={styles.cardBody}>
+        <TierBadge tierKey={reward.tierKey} name={reward.tierName} />
         <h3 className={styles.cardTitle}>{reward.title}</h3>
-        <p className={styles.reach}>{affordable ? "Within reach" : `${short} XP to go`}</p>
+        <p className={styles.reach}>{affordable ? "✓ Within reach" : `${short} XP to go`}</p>
         <div className={styles.cardActions}>
           <button
             type="button"
@@ -105,7 +107,7 @@ export function ClaimedCard({ reward }: { reward: Reward }) {
       <div className={styles.claimedText}>
         <p className={styles.cardTitle}>{reward.title}</p>
         <p className={styles.muted}>
-          {reward.redemption!.xpCost} XP · {when}
+          {reward.tierName} · {reward.redemption!.xpCost} XP · {when}
         </p>
         <div className={styles.cardActions}>
           {reward.linkUrl ? (

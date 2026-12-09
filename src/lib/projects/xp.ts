@@ -123,3 +123,25 @@ export function momentFor(
     total: w?.summary.total ?? 0,
   };
 }
+
+/**
+ * Reward tiers. The keys are fixed (they also choose each tier's look); names and costs
+ * are the owner's to change in Settings. These are the starting values, matching the
+ * reward_tiers migration.
+ */
+export type TierKey = "little" | "lovely" | "special" | "luxury" | "grand";
+
+export const DEFAULT_TIERS: { key: TierKey; name: string; xpCost: number }[] = [
+  { key: "little", name: "Little Indulgence", xpCost: 30 },
+  { key: "lovely", name: "Lovely Treat", xpCost: 60 },
+  { key: "special", name: "Special Treasure", xpCost: 100 },
+  { key: "luxury", name: "Luxury Reward", xpCost: 200 },
+  { key: "grand", name: "Grand Reward", xpCost: 400 },
+];
+
+export type ShelfFilter = { tier: TierKey | "all"; affordable: boolean };
+
+/** The rewards a storefront filter shows. */
+export function filterShelf<T extends { tierKey: TierKey; xpCost: number }>(items: T[], balance: number, filter: ShelfFilter): T[] {
+  return items.filter((r) => (filter.tier === "all" || r.tierKey === filter.tier) && (!filter.affordable || balance >= r.xpCost));
+}
