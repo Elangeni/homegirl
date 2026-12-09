@@ -2,6 +2,21 @@
 
 A running record of what landed, the decisions behind it, and what's blocked. Newest first.
 
+## December 2026, commitment windows, XP and the Whimsy Shop (branch `whimsy-shop`)
+
+At the owner's request, Project Studio replaces the 60%-of-the-backlog shopping goal with commitment windows that earn XP, and a Whimsy Shop where XP buys treats. The loop: commit to projects, finish them, earn XP, finish the window for a bonus, spend XP on rewards.
+
+| Area | What it does | How it was checked |
+| --- | --- | --- |
+| Windows | A window is a set of existing projects (no copies) the owner commits to finishing, each worth XP (Small 10, Standard 20, Complex 40, or a custom amount). The name is optional; unnamed ones read "Window 2". The bonus defaults to 50. Completion only: no dates, deadlines or pace. One window is open at a time. A window completes on its own when every commitment is done. Finished windows are listed at `/projects/windows`. Unfinished commitments can be removed or repriced; a window with no XP history can be deleted. | 8 database tests against a local Supabase. In the browser: started a window from the form, finished it from the Studio list. |
+| XP ledger | `xp_entries` is append-only, and the balance is its sum. A Postgres trigger on project status writes the awards, so XP arrives however a project is completed. Each commitment holds at most one live award and each window one live bonus. Reopening a project writes a reversing correction, and reopens the window and reverses its bonus if needed. Every XP write takes a per-owner advisory lock. A trigger refuses any entry that would take the balance below zero, so reopening a project whose XP was spent is refused until a redemption is undone. The owner can read the ledger but can't write it: writes go only through security-definer functions that check `auth.uid()`. Projects already completed earn nothing unless the owner ticks "Count finished projects" when adding them. | A SQL scenario run as the signed-in owner and as another account: repeated completes, reopen and re-complete, window bonus reversal, direct ledger inserts and pointer updates refused, debt refused. Also covered by the database tests above. |
+| Whimsy Shop | `/projects/shop`: the balance, an image-forward shelf (an uploaded image, an https image link, or a plain title tile, never stock art), a price tag on each card, and whether it's within reach. Redeem asks for confirmation, then one transaction checks the balance, records the redemption and spends the XP. The redemption id is made in the browser, so a retry spends once. A reward can have one live redemption. Claimed treats keep their product link and can be undone, which refunds the XP and puts the reward back. The XP history is a collapsed drawer. | In the browser at desktop and phone width: redeemed and saw the treat card. Undo is covered by the database tests. 10 unit tests for the XP rules. |
+| Celebrations | Earning XP shows a small "+40 XP" toast with a burst. Finishing a window shows a "Window complete" card with full confetti and the bonus. Redeeming shows "Treat unlocked" with the product link. These moments are read from what the change wrote to the ledger. Nothing is stored, and with reduced motion there's no confetti. | Each moment was seen in the browser. |
+
+Shopping goal tables and rows stay in the database and the export; the app no longer shows or creates them. New tables (`commitment_windows`, `commitments`, `rewards`, `reward_redemptions`, `xp_entries`) are in the export, and reward images are in the image zip.
+
+Out of scope, on purpose: levels, streaks, time tracking, per-project percentages, deadlines, leaderboards, expiry and penalties.
+
 ## December 2026, Book Counter (branch `book-counter`)
 
 A small app, at the owner's request, that counts books finished this calendar year.

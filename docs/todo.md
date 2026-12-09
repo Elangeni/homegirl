@@ -7,5 +7,4 @@ Small items noted along the way that aren't part of a milestone yet.
 - **Quiet review count on the launcher.** The spec allows a small count next to "Review imports"; the launcher is static today, so it needs a streamed slot.
 - **Image export size on Vercel.** The image zip streams one file at a time and worked locally (31 images, 11.5 MB). It hasn't been tried on Vercel with the full library; if it hits a function limit, split it by designer or craft.
 - **Pattern picker on a project.** It's a plain select of every pattern. Fine at ~200 patterns; it'll want search once the library is much bigger.
-- **Archived goals view.** Closing a goal keeps its history, but there's no page listing closed goals yet; they're in the export.
 - **Settings page.** Still a placeholder apart from sign-out.

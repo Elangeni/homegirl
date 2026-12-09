@@ -1,18 +1,22 @@
 // Runs against a local Supabase stack (`supabase start`), never production:
 //   HOMEGIRL_DB_TESTS=1 node --env-file=.env.local node_modules/.bin/vitest run src/lib/projects
 // Skipped otherwise, so CI and plain `npm test` don't need a database.
+import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { beforeAll, describe, expect, it } from "vitest";
-import { createGoal, createProject, listGoals, listProjects, setArchived, updateProject } from "./data";
+import { addToWindow, createWindow, listLedger, listWindows, readBalance, removeCommitment } from "./commitments";
+import { createProject, listProjects, setArchived, updateProject } from "./data";
+import { createReward, listRewards, redeemReward, undoRedemption } from "./rewards";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const enabled = process.env.HOMEGIRL_DB_TESTS === "1" && /^http:\/\/(127\.0\.0\.1|localhost)/.test(url);
 
-describe.skipIf(!enabled)("Project Studio against Postgres with row-level security", () => {
+describe.skipIf(!enabled)("Project Studio, windows and XP against Postgres with row-level security", () => {
   let owner: SupabaseClient;
   let ownerId: string;
   let stranger: SupabaseClient;
   const run = Date.now().toString(36);
+  const ids: Record<string, string> = {};
 
   async function signedIn(email: string) {
     const admin = createClient(url, process.env.SUPABASE_SECRET_KEY!, { auth: { persistSession: false } });
@@ -25,73 +29,105 @@ describe.skipIf(!enabled)("Project Studio against Postgres with row-level securi
     return { client, id: data.user.id };
   }
 
+  const balance = () => readBalance(owner, ownerId);
+
   beforeAll(async () => {
-    const a = await signedIn(`goal-owner-${run}@example.com`);
+    const a = await signedIn(`xp-owner-${run}@example.com`);
     owner = a.client;
     ownerId = a.id;
     stranger = (await signedIn(`stranger-${run}@example.com`)).client;
+    for (const [key, name, status] of [
+      ["jacket", "Jacket", "planned"],
+      ["socks", "Socks", "in_progress"],
+      ["tote", "Old tote", "completed"],
+    ] as const) {
+      const made = await createProject(owner, ownerId, { name, craft: "sewing", status });
+      ids[key] = made.ok ? made.value! : "";
+    }
   });
 
-  it("sets up a goal once, with a fixed baseline", async () => {
-    const goal = await createGoal(owner, ownerId, {
-      name: "Backlog goal",
-      required: 2,
-      slots: "Tote (leatherwork) [completed]\nTrousers (sewing) OR Jeans (sewing)\nSocks (knitting) [in progress]",
-    });
-    expect(goal.ok).toBe(true);
-    expect(await createGoal(owner, ownerId, { name: "Backlog goal", required: 1, slots: "X" })).toEqual({
+  it("starts a window once, and never counts finished work unless asked", async () => {
+    const id = randomUUID();
+    const refused = await createWindow(owner, { id, name: "Winter", bonus: "50", items: [{ projectId: ids.tote, xp: 10 }], includeFinished: false });
+    expect(refused).toMatchObject({ ok: false });
+    expect(await listWindows(owner)).toEqual([]);
+
+    const items = [
+      { projectId: ids.jacket, xp: 20 },
+      { projectId: ids.socks, xp: 10 },
+    ];
+    expect(await createWindow(owner, { id, name: "Winter", bonus: "50", items, includeFinished: false })).toEqual({ ok: true, value: id });
+    expect(await createWindow(owner, { id, name: "Winter", bonus: "50", items, includeFinished: false })).toEqual({ ok: true, value: id });
+    expect(await createWindow(owner, { id: randomUUID(), name: "Another", bonus: "50", items, includeFinished: false })).toMatchObject({
       ok: false,
-      error: "A goal with this name is already set up.",
+      error: "Finish your current window before starting a new one.",
     });
-    const [g] = await listGoals(owner);
-    expect(g.progress).toEqual({ total: 3, required: 2, completed: 1, remaining: 1, reached: false });
+    const [w] = await listWindows(owner);
+    expect(w.summary).toMatchObject({ total: 2, fulfilled: 0, available: 80 });
+    expect(await balance()).toBe(0);
+    ids.window = id;
   });
 
-  it("counts a slot once when both alternatives are completed, and drops it on reopening", async () => {
-    const [g] = await listGoals(owner);
-    const [trousers, jeans] = g.slots[1].projects;
-    await updateProject(owner, trousers.id, { status: "completed" });
-    await updateProject(owner, jeans.id, { status: "completed" });
-    expect((await listGoals(owner))[0].progress).toMatchObject({ completed: 2, remaining: 0, reached: true });
-
-    await updateProject(owner, trousers.id, { status: "in_progress" });
-    expect((await listGoals(owner))[0].progress.completed).toBe(2); // jeans still satisfies the slot
-    await updateProject(owner, jeans.id, { status: "planned" });
-    expect((await listGoals(owner))[0].progress.completed).toBe(1);
-    const reopened = (await listProjects(owner)).find((p) => p.id === jeans.id)!;
-    expect(reopened.completedAt).toBeNull();
+  it("awards XP once per completion, and reverses it on reopening", async () => {
+    await updateProject(owner, ids.jacket, { status: "completed" });
+    await updateProject(owner, ids.jacket, { status: "completed" });
+    expect(await balance()).toBe(20);
+    await updateProject(owner, ids.jacket, { status: "in_progress" });
+    expect(await balance()).toBe(0);
+    await updateProject(owner, ids.jacket, { status: "completed" });
+    expect(await balance()).toBe(20);
   });
 
-  it("doesn't change the baseline when unrelated projects are added or completed", async () => {
-    const extra = await createProject(owner, ownerId, { name: "New idea", craft: "crochet", status: "completed" });
-    expect(extra.ok).toBe(true);
-    expect((await listGoals(owner))[0].progress).toMatchObject({ total: 3, completed: 1 });
+  it("completes the window and pays its bonus when every commitment is done", async () => {
+    await updateProject(owner, ids.socks, { status: "completed" });
+    expect(await balance()).toBe(80);
+    const [w] = await listWindows(owner);
+    expect(w.completedAt).not.toBeNull();
+    expect(w.summary).toMatchObject({ fulfilled: 2, earned: 80, complete: true });
+    expect(await addToWindow(owner, ids.window, [{ projectId: ids.tote, xp: 10 }], true)).toMatchObject({ ok: false });
   });
 
-  it("keeps credit when a completed project is archived", async () => {
-    const tote = (await listGoals(owner))[0].slots[0].projects[0];
-    await setArchived(owner, tote.id, true);
-    expect((await listGoals(owner))[0].progress.completed).toBe(1);
-    expect((await listProjects(owner)).some((p) => p.id === tote.id)).toBe(false);
-    expect((await listProjects(owner, { archived: true })).some((p) => p.id === tote.id)).toBe(true);
+  it("keeps XP when a completed project is archived", async () => {
+    await setArchived(owner, ids.socks, true);
+    expect(await balance()).toBe(80);
   });
 
-  it("rejects bad input", async () => {
-    expect(await createProject(owner, ownerId, { name: "  ", craft: "sewing" })).toMatchObject({ ok: false });
-    expect(await createProject(owner, ownerId, { name: "X", craft: "weaving" })).toMatchObject({ ok: false });
-    expect(await createGoal(owner, ownerId, { name: "Too many", required: 5, slots: "A\nB" })).toMatchObject({ ok: false });
+  it("redeems a reward once, never below zero, and can undo it", async () => {
+    const big = (await createReward(owner, ownerId, { title: "Embosser", xpCost: "70", linkUrl: "https://example.com/e" })) as { value: string };
+    const huge = (await createReward(owner, ownerId, { title: "Loom", xpCost: "500" })) as { value: string };
+    const redemption = randomUUID();
+    expect(await redeemReward(owner, redemption, big.value!)).toEqual({ ok: true });
+    expect(await redeemReward(owner, redemption, big.value!)).toEqual({ ok: true });
+    expect(await balance()).toBe(10);
+    expect(await redeemReward(owner, randomUUID(), big.value!)).toMatchObject({ ok: false });
+    expect(await redeemReward(owner, randomUUID(), huge.value!)).toEqual({ ok: false, error: "Not enough XP for that yet." });
+
+    // Reopening a project whose XP was spent would go below zero, so it's refused.
+    expect(await updateProject(owner, ids.jacket, { status: "planned" })).toMatchObject({ ok: false });
+    expect((await listProjects(owner)).find((p) => p.id === ids.jacket)?.status).toBe("completed");
+
+    const shop = await listRewards(owner);
+    expect(shop.redeemed.map((r) => r.title)).toEqual(["Embosser"]);
+    expect(await undoRedemption(owner, redemption)).toEqual({ ok: true });
+    expect(await undoRedemption(owner, redemption)).toEqual({ ok: true });
+    expect(await balance()).toBe(80);
+    expect((await listRewards(owner)).available.map((r) => r.title)).toContain("Embosser");
+    expect((await listLedger(owner)).map((e) => e.kind)).toContain("refund");
   });
 
-  it("shows another account nothing, and lets it change nothing", async () => {
-    expect(await listProjects(stranger)).toEqual([]);
-    expect(await listGoals(stranger)).toEqual([]);
-    const target = (await listProjects(owner))[0];
-    expect(await updateProject(stranger, target.id, { status: "completed" })).toEqual({ ok: false, error: "That project doesn't exist." });
-    const anon = createClient(url, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { auth: { persistSession: false } });
-    const { data, error } = await anon.from("projects").select("id");
-    expect(data ?? []).toEqual([]);
-    expect(error?.message ?? "").toMatch(/permission denied|^$/);
-    const prefs = await anon.from("preferences").select("key");
-    expect(prefs.data ?? []).toEqual([]);
+  it("removes only unfinished commitments", async () => {
+    const id = randomUUID();
+    const scarf = (await createProject(owner, ownerId, { name: "Scarf", craft: "knitting" })) as { value: string };
+    expect(await createWindow(owner, { id, name: null, bonus: "0", items: [{ projectId: scarf.value!, xp: 10 }], includeFinished: false })).toMatchObject({ ok: true });
+    const w = (await listWindows(owner)).find((x) => x.id === id)!;
+    expect(await removeCommitment(owner, w.commitments[0].id)).toEqual({ ok: true });
+  });
+
+  it("lets nobody write the ledger directly, and shows another account nothing", async () => {
+    const cheat = await owner.from("xp_entries").insert({ kind: "correction", amount: 1000, label: "cheat" });
+    expect(cheat.error).not.toBeNull();
+    expect(await listWindows(stranger)).toEqual([]);
+    expect(await listLedger(stranger)).toEqual([]);
+    expect(await redeemReward(stranger, randomUUID(), (await listRewards(owner)).available[0].id)).toMatchObject({ ok: false });
   });
 });

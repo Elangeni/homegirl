@@ -27,6 +27,11 @@ export const EXPORT_TABLES: { name: string; order: string[] }[] = [
   { name: "goal_slots", order: ["id"] },
   { name: "goal_slot_projects", order: ["slot_id", "project_id"] },
   { name: "book_tallies", order: ["id"] },
+  { name: "commitment_windows", order: ["id"] },
+  { name: "commitments", order: ["id"] },
+  { name: "rewards", order: ["id"] },
+  { name: "reward_redemptions", order: ["id"] },
+  { name: "xp_entries", order: ["id"] },
 ];
 
 const PAGE = 1000;
@@ -68,7 +73,7 @@ export function toCsv(rows: Row[], columns?: string[]): string {
   return lines.join("\r\n") + "\r\n";
 }
 
-/** Storage objects worth exporting: pattern images and project photos. */
+/** Storage objects worth exporting: pattern images, project photos and reward images. */
 export function imagePaths(tables: Record<string, Row[]>): { path: string; name: string }[] {
   const seen = new Set<string>();
   const out: { path: string; name: string }[] = [];
@@ -80,5 +85,6 @@ export function imagePaths(tables: Record<string, Row[]>): { path: string; name:
   };
   for (const a of tables.assets ?? []) add(a.storage_path, "patterns", a.pattern_id ?? a.id);
   for (const p of tables.projects ?? []) add(p.image_path, "projects", p.id);
+  for (const r of tables.rewards ?? []) add(r.image_path, "rewards", r.id);
   return out;
 }

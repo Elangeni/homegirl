@@ -173,7 +173,58 @@
   cursor: pointer;
 }
 
+.button {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-pill);
+  text-decoration: none;
+}
+
+.quietButton {
+  min-height: var(--target-min);
+  margin-top: 6px;
+  padding: 0 18px;
+  background: none;
+  color: var(--ink);
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius-pill);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cardActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* A redeemed treat: seafoam, so it reads as a gift rather than a finish line. */
+.treatCard {
+  background: var(--surface);
+}
+
+/* XP reads as a little token: a pill with a sparkle. */
+.coin {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 10px;
+  background: var(--accent);
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius-pill);
+  font-family: var(--font-display);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.coin::before {
+  content: "✦";
+  font-size: 0.8em;
+}
+
 .button:focus-visible,
+.quietButton:focus-visible,
 .toastClose:focus-visible {
   outline: var(--focus-ring);
   outline-offset: 2px;

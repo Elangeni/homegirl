@@ -1,0 +1,125 @@
+/**
+ * Commitment windows, XP and the Whimsy Shop: the pure rules, testable without a
+ * database. The database owns the ledger and every award (see the
+ * commitments_xp_shop migration); these only describe and present it.
+ *
+ * XP rewards finishing what was committed to, never speed, frequency or hours. There
+ * are no dates, streaks, levels or expiry.
+ */
+
+export const XP_SIZES = [
+  { value: "small", label: "Small", xp: 10 },
+  { value: "standard", label: "Standard", xp: 20 },
+  { value: "complex", label: "Complex", xp: 40 },
+] as const;
+
+export const DEFAULT_COMMITMENT_XP = 20;
+export const DEFAULT_BONUS_XP = 50;
+export const MAX_XP = 100000;
+export const MAX_REWARD_COST = 1000000;
+
+export type XpKind = "project" | "window" | "redemption" | "refund" | "correction";
+
+export type CommitmentState = { xp: number; fulfilled: boolean };
+
+export type WindowSummary = {
+  total: number;
+  fulfilled: number;
+  remaining: number;
+  /** XP earned so far from this window's projects (and its bonus, once complete). */
+  earned: number;
+  /** XP still to come: unfinished projects plus the bonus, until the window completes. */
+  available: number;
+  bonus: number;
+  complete: boolean;
+};
+
+export function windowSummary(commitments: CommitmentState[], bonus: number, completedAt: string | null): WindowSummary {
+  const fulfilled = commitments.filter((c) => c.fulfilled);
+  const complete = completedAt !== null;
+  const fromProjects = fulfilled.reduce((sum, c) => sum + c.xp, 0);
+  const pending = commitments.filter((c) => !c.fulfilled).reduce((sum, c) => sum + c.xp, 0);
+  return {
+    total: commitments.length,
+    fulfilled: fulfilled.length,
+    remaining: commitments.length - fulfilled.length,
+    earned: fromProjects + (complete ? bonus : 0),
+    available: pending + (complete ? 0 : bonus),
+    bonus,
+    complete,
+  };
+}
+
+/** A window's name, or a plain stand-in from its place in the list (1 is the first). */
+export function windowTitle(name: string | null, number: number): string {
+  return name?.trim() || `Window ${number}`;
+}
+
+/** Reads an XP amount from a form: a whole number from 1 (or 0 when allowed) to the cap. */
+export function parseXp(value: unknown, { allowZero = false, max = MAX_XP } = {}): number | null {
+  const text = typeof value === "number" ? String(value) : typeof value === "string" ? value.trim() : "";
+  if (!/^\d+$/.test(text)) return null;
+  const n = Number(text);
+  if (n > max || n < (allowZero ? 0 : 1)) return null;
+  return n;
+}
+
+/** A link the shop can open: http or https only, so nothing runs script. */
+export function cleanUrl(value: unknown, { httpsOnly = false } = {}): string | null | undefined {
+  const text = typeof value === "string" ? value.trim() : "";
+  if (!text) return null;
+  try {
+    const url = new URL(text);
+    if (url.protocol !== "https:" && (httpsOnly || url.protocol !== "http:")) return undefined;
+    if (text.length > 2000) return undefined;
+    return url.toString();
+  } catch {
+    return undefined;
+  }
+}
+
+/** How a balance relates to a price, for the shop's labels. */
+export function affordability(balance: number, cost: number): { affordable: boolean; short: number } {
+  return { affordable: balance >= cost, short: Math.max(0, cost - balance) };
+}
+
+export type LedgerEntry = { id: string; kind: XpKind; amount: number; label: string; windowId: string | null; createdAt: string };
+
+/**
+ * A moment worth celebrating after a status change, from the ledger entries it wrote.
+ * XP earned for a project gets a small toast; a window completing gets the bigger
+ * moment. Reversals and spending celebrate nothing. Nothing is stored.
+ */
+export type XpMoment =
+  | { kind: "xp"; amount: number; label: string; windowName: string; fulfilled: number; total: number }
+  | { kind: "window"; windowName: string; bonus: number; earned: number; balance: number };
+
+export function momentFor(
+  entries: LedgerEntry[],
+  windows: { id: string; title: string; summary: WindowSummary }[],
+  balance: number,
+): XpMoment | null {
+  const byId = new Map(windows.map((w) => [w.id, w]));
+  const bonus = entries.find((e) => e.kind === "window" && e.amount > 0);
+  if (bonus) {
+    const w = bonus.windowId ? byId.get(bonus.windowId) : undefined;
+    return {
+      kind: "window",
+      windowName: w?.title ?? bonus.label,
+      bonus: bonus.amount,
+      earned: w?.summary.earned ?? bonus.amount,
+      balance,
+    };
+  }
+  const earned = entries.filter((e) => e.kind === "project" && e.amount > 0);
+  if (!earned.length) return null;
+  const w = earned[0].windowId ? byId.get(earned[0].windowId) : undefined;
+  return {
+    kind: "xp",
+    amount: earned.reduce((sum, e) => sum + e.amount, 0),
+    label: earned.length === 1 ? earned[0].label : `${earned.length} projects`,
+    windowName: w?.title ?? "",
+    fulfilled: w?.summary.fulfilled ?? 0,
+    total: w?.summary.total ?? 0,
+  };
+}

@@ -4,21 +4,25 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireOwner } from "@/lib/auth";
 import {
-  createGoal,
-  createProject,
-  listGoals,
-  setArchived,
-  setGoalClosed,
-  setProjectImage,
-  updateProject,
-  type Result,
-} from "@/lib/projects/data";
-import { celebrationFor, type Celebration } from "@/lib/projects/model";
+  addToWindow,
+  createWindow,
+  deleteWindow,
+  entriesSince,
+  itemsFromForm,
+  latestEntryAt,
+  listWindows,
+  readBalance,
+  removeCommitment,
+  setCommitmentXp,
+  updateWindow,
+} from "@/lib/projects/commitments";
+import { createProject, setArchived, setProjectImage, updateProject, type Result } from "@/lib/projects/data";
+import { momentFor, type XpMoment } from "@/lib/projects/xp";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type FormState =
   | { status: "idle" }
-  | { status: "saved"; note?: string; celebrate?: Celebration }
+  | { status: "saved"; note?: string; celebrate?: XpMoment }
   | { status: "error"; message: string };
 
 async function withClient<T>(work: (supabase: NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>, ownerId: string) => Promise<Result<T>>) {
@@ -32,7 +36,7 @@ async function withClient<T>(work: (supabase: NonNullable<Awaited<ReturnType<typ
   }
 }
 
-function state(result: Result<unknown>, celebrate?: Celebration | null): FormState {
+function state(result: Result<unknown>, celebrate?: XpMoment | null): FormState {
   if (!result.ok) return { status: "error", message: result.error };
   refresh();
   return { status: "saved", note: result.note, ...(celebrate ? { celebrate } : {}) };
@@ -41,18 +45,23 @@ function state(result: Result<unknown>, celebrate?: Celebration | null): FormSta
 type Client = NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>;
 
 /**
- * Runs a status change and works out whether it's worth a celebration: goal progress
- * is read before and after, and only a newly satisfied slot or goal counts.
+ * Runs a status change and works out whether it's worth a celebration. The database
+ * awards XP itself; this only reads what the change wrote to the ledger, so XP
+ * earned gets a toast and a completed window gets the bigger moment.
  */
 async function withCelebration<T>(
   status: unknown,
   work: (s: Client, ownerId: string) => Promise<Result<T>>,
-): Promise<{ result: Result<T>; celebrate: Celebration | null }> {
-  let celebrate: Celebration | null = null;
+): Promise<{ result: Result<T>; celebrate: XpMoment | null }> {
+  let celebrate: XpMoment | null = null;
   const result = await withClient(async (s, ownerId) => {
-    const before = status === "completed" ? await listGoals(s) : null;
+    const watch = status === "completed";
+    const before = watch ? await latestEntryAt(s) : null;
     const out = await work(s, ownerId);
-    if (out.ok && before) celebrate = celebrationFor(before, await listGoals(s));
+    if (out.ok && watch) {
+      const entries = await entriesSince(s, before);
+      if (entries.length) celebrate = momentFor(entries, await listWindows(s), await readBalance(s, ownerId));
+    }
     return out;
   });
   return { result, celebrate };
@@ -96,19 +105,48 @@ export async function archiveProject(projectId: string, archived: boolean): Prom
   return state(await withClient((s) => setArchived(s, projectId, archived)));
 }
 
-export async function setUpGoal(_prev: FormState, formData: FormData): Promise<FormState> {
-  const result = await withClient((s, ownerId) =>
-    createGoal(s, ownerId, {
+/** Starts a commitment window with its first projects. */
+export async function startWindow(_prev: FormState, formData: FormData): Promise<FormState> {
+  const items = itemsFromForm(formData);
+  if (!items.ok) return { status: "error", message: items.error };
+  const result = await withClient((s) =>
+    createWindow(s, {
+      id: formData.get("id"),
       name: formData.get("name"),
-      rules: formData.get("rules"),
-      required: formData.get("required"),
-      slots: formData.get("slots"),
+      bonus: formData.get("bonus"),
+      items: items.value!,
+      includeFinished: formData.get("includeFinished") === "1",
     }),
   );
   if (!result.ok) return { status: "error", message: result.error };
-  redirect("/projects");
+  redirect(`/projects/windows/${result.value}`);
 }
 
-export async function closeGoal(goalId: string, closed: boolean): Promise<FormState> {
-  return state(await withClient((s) => setGoalClosed(s, goalId, closed)));
+/** Adds more projects to an open window. Adding a finished one awards its XP at once. */
+export async function addCommitments(windowId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const items = itemsFromForm(formData);
+  if (!items.ok) return { status: "error", message: items.error };
+  const { result, celebrate } = await withCelebration(formData.get("includeFinished") === "1" ? "completed" : null, (s) =>
+    addToWindow(s, windowId, items.value!, formData.get("includeFinished") === "1"),
+  );
+  return state(result, celebrate);
+}
+
+export async function dropCommitment(commitmentId: string): Promise<FormState> {
+  return state(await withClient((s) => removeCommitment(s, commitmentId)));
+}
+
+export async function changeCommitmentXp(commitmentId: string, xp: string): Promise<FormState> {
+  return state(await withClient((s) => setCommitmentXp(s, commitmentId, xp)));
+}
+
+export async function saveWindow(windowId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const result = await withClient((s) => updateWindow(s, windowId, { name: formData.get("name"), bonus: formData.get("bonus") }));
+  return state(result.ok ? { ok: true, note: "Saved." } : result);
+}
+
+export async function removeWindow(windowId: string): Promise<FormState> {
+  const result = await withClient((s) => deleteWindow(s, windowId));
+  if (!result.ok) return { status: "error", message: result.error };
+  redirect("/projects");
 }

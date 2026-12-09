@@ -29,8 +29,14 @@ async function Detail({ params }: { params: PageProps<"/projects/[id]">["params"
           />
         ) : null}
         <div>
-          {project.goals.length ? (
-            <p className={styles.note}>Counts toward: {project.goals.join(", ")}.</p>
+          {project.commitment ? (
+            <p className={styles.note}>
+              In a{" "}
+              <Link href={`/projects/windows/${project.commitment.windowId}`} className={styles.link}>
+                commitment window
+              </Link>{" "}
+              · {project.commitment.xp} XP{project.commitment.earned ? " earned" : " when it’s completed"}.
+            </p>
           ) : null}
           {project.patternId ? (
             <p className={styles.note}>
