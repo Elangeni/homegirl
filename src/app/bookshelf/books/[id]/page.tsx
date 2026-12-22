@@ -9,6 +9,7 @@ import { BackLink } from "@/ui/BackLink";
 import { ButtonLink } from "@/ui/Button";
 import { PageContent } from "@/ui/PageContent";
 import { Cover } from "../../_ui/Cover";
+import { CoverButton } from "../../_ui/CoverButton";
 import { DeleteBook } from "../../_ui/DeleteBook";
 import { ClaimHold, LoanActions } from "../../_ui/Loans";
 import { Loading, Section } from "../../_ui/Page";
@@ -122,6 +123,7 @@ async function Book({ params }: Pick<PageProps<"/bookshelf/books/[id]">, "params
     <article className={styles.layout}>
       <div className={styles.coverSide}>
         <Cover book={book} alt={`Cover of ${book.title}`} eager />
+        <CoverButton id={book.id} has={Boolean(book.cover)} />
       </div>
 
       <div className={styles.main}>

@@ -9,7 +9,7 @@ import styles from "./data.module.css";
 type Book = { id: string; title: string };
 
 /** Looks books up one at a time, only while this page is open, filling in blanks and nothing else. */
-export function FillDetails({ books }: { books: Book[] }) {
+export function FillDetails({ books, coverless }: { books: Book[]; coverless: Book[] }) {
   // The list as it was when the run began; the page's own list shrinks as books are filled in.
   const [run, setRun] = useState<{ list: Book[]; at: number; filled: number; unsure: Book[]; error: string | null; going: boolean } | null>(null);
   const stop = useRef(false);
@@ -34,6 +34,7 @@ export function FillDetails({ books }: { books: Book[] }) {
 
   if (!run && !books.length) return <p className={styles.quiet}>Every book has a cover, genres, a page count and a publication date.</p>;
   const done = run && run.at >= run.list.length;
+  const count = `${books.length} book${books.length === 1 ? " is" : "s are"} ${done ? "still " : ""}missing a cover, genres, a page count or a date.`;
   return (
     <div className={styles.fill}>
       <p>
@@ -41,19 +42,20 @@ export function FillDetails({ books }: { books: Book[] }) {
           ? done
             ? `Looked up ${run.list.length} book${run.list.length === 1 ? "" : "s"} and filled in ${run.filled}.`
             : `${run.at} of ${run.list.length} looked up, ${run.filled} filled in.`
-          : `${books.length} book${books.length === 1 ? " is" : "s are"} missing a cover, genres, a page count or a date. I can look for them in Open Library, about one a second. Your ratings, notes and anything you typed are never changed.`}
+          : `${count} I can look for them in Open Library, about one a second. Your ratings, notes and anything you typed are never changed.`}
       </p>
+      {done ? <p>{books.length ? count : "Nothing is missing now."}</p> : null}
       {run && !done ? <progress className={styles.progress} value={run.at} max={run.list.length} aria-label="Books looked up" /> : null}
       {run?.error ? <p role="alert">{run.error}</p> : null}
       {run?.going ? (
         <Button variant="quiet" onClick={() => (stop.current = true)}>
           Pause
         </Button>
-      ) : done ? null : (
-        <Button variant="quiet" onClick={() => start(run ?? undefined)}>
-          {run ? "Carry on" : "Look them up"}
+      ) : books.length || !done ? (
+        <Button variant="quiet" onClick={() => start(done ? undefined : (run ?? undefined))}>
+          {done ? "Look again" : run ? "Carry on" : "Look them up"}
         </Button>
-      )}
+      ) : null}
       {run?.unsure.length ? (
         <details className={styles.fold}>
           <summary>
@@ -62,6 +64,19 @@ export function FillDetails({ books }: { books: Book[] }) {
           <p className={styles.quiet}>Open one and choose “Look up missing details” to pick the right match yourself.</p>
           <ul className={styles.plain}>
             {run.unsure.map((b) => (
+              <li key={b.id}>
+                <Link href={`/bookshelf/books/${b.id}`}>{b.title}</Link>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+      {coverless.length && !run?.going ? (
+        <details className={styles.fold}>
+          <summary>{coverless.length === 1 ? "One book has no cover" : `${coverless.length} books have no cover`}</summary>
+          <p className={styles.quiet}>Open one and choose “Add a cover” to use a picture of your own.</p>
+          <ul className={styles.plain}>
+            {coverless.map((b) => (
               <li key={b.id}>
                 <Link href={`/bookshelf/books/${b.id}`}>{b.title}</Link>
               </li>
