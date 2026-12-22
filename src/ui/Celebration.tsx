@@ -6,8 +6,8 @@ import styles from "./Celebration.module.css";
 
 /** What happened, in words the card shows. Kept apart from the XP rules on purpose. */
 export type CelebrationMoment =
-  | { kind: "xp"; amount: number; label: string; windowName: string; fulfilled: number; total: number }
-  | { kind: "window"; windowName: string; bonus: number; earned: number; balance: number }
+  | { kind: "xp"; amount: number; label: string; windowName: string | null; fulfilled: number; total: number }
+  | { kind: "window"; windowName: string | null; bonus: number; earned: number; balance: number }
   | { kind: "treat"; title: string; linkUrl: string | null };
 
 const EVENT = "homegirl:celebrate";
@@ -124,7 +124,7 @@ export function Celebrations() {
             </p>
           ) : (
             <p id="celebration-body" className={styles.body}>
-              Every commitment in “{moment.windowName}” is finished.{" "}
+              Every project in {moment.windowName ? `“${moment.windowName}”` : "this window"} is finished.{" "}
               <span className={styles.coin}>+{moment.bonus} XP</span> bonus, {moment.earned} XP from this window in all. You have{" "}
               {moment.balance} XP to spend.
             </p>
@@ -158,7 +158,7 @@ export function Celebrations() {
         </p>
         <p className={styles.toastBody}>
           {moment.label}
-          {moment.total ? ` · ${moment.fulfilled} of ${moment.total} done in “${moment.windowName}”` : ""}
+          {moment.total ? ` · ${moment.fulfilled} of ${moment.total} completed${moment.windowName ? ` in “${moment.windowName}”` : ""}` : ""}
         </p>
         <button type="button" className={styles.toastClose} onClick={dismiss} aria-label="Dismiss">
           ×

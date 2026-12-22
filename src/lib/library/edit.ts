@@ -1,5 +1,5 @@
 /**
- * Hand edits to a pattern. Every edit is recorded as a manual value in field_values,
+ * Patterns added and edited by hand. Every typed value is recorded as a manual value in field_values,
  * which enrichment and imports never overwrite. Clearing a field is a manual value too.
  *
  * - Designer: matched by name or alias, created only when no designer matches.
@@ -63,6 +63,114 @@ export async function findOrCreateDesigner(
   const created = await supabase.from("designers").select("id, name").eq("normalized_name", key).single();
   fail("read the designer", created.error);
   return created.data as { id: string; name: string };
+}
+
+export type NewPattern = {
+  id: unknown;
+  name: unknown;
+  designer: unknown;
+  craft: unknown;
+  category?: unknown;
+  audience?: unknown;
+  productUrl?: unknown;
+  cover?: { bytes: ArrayBuffer; type: string } | null;
+};
+
+export type CreateResult =
+  | { ok: true; id: string; /** Something after the save that needs another go. */ warning?: string }
+  | { ok: false; error: string; /** The pattern already in the library, when that's the problem. */ existingId?: string };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Adds a pattern the owner entered by hand. It only ever makes a library entry: no
+ * project, window or purchase record. The id comes from the form, so sending the same
+ * form twice makes one pattern. What was typed is manual; blank fields stay blank
+ * unless the pasted link is a shop Homegirl can read, as when a link is edited.
+ */
+export async function createPattern(
+  supabase: SupabaseClient,
+  ownerId: string,
+  input: NewPattern,
+  fetcher: PoliteFetcher = new PoliteFetcher(),
+): Promise<CreateResult> {
+  if (typeof input.id !== "string" || !UUID.test(input.id)) return { ok: false, error: "Reload the page and try again." };
+  const values: Record<string, string | null> = {};
+  for (const [field, raw] of [
+    ["name", input.name],
+    ["designer", input.designer],
+    ["craft", input.craft],
+    ["product_url", input.productUrl],
+    ["category", input.category],
+    ["audience", input.audience],
+  ] as const) {
+    const cleaned = cleanFieldValue(field, raw);
+    if (!cleaned.ok) return cleaned;
+    values[field] = cleaned.value;
+  }
+  const name = values.name!;
+  if (!normalizeKey(name) || !normalizeKey(values.designer)) {
+    return { ok: false, error: "Names need at least one letter (A–Z) or number." };
+  }
+  if (input.cover) {
+    const problem = imageProblem(input.cover.bytes, input.cover.type);
+    if (problem) return { ok: false, error: problem };
+  }
+
+  const craft = values.craft as Craft;
+  const designerId = (await findOrCreateDesigner(supabase, ownerId, values.designer!, craft)).id;
+  const findExisting = async () => {
+    const { data, error } = await supabase
+      .from("patterns")
+      .select("id")
+      .eq("designer_id", designerId)
+      .eq("normalized_name", normalizeKey(name))
+      .maybeSingle();
+    fail("read the library", error);
+    return (data as { id: string } | null)?.id ?? null;
+  };
+
+  const { error } = await supabase.from("patterns").insert({
+    id: input.id,
+    owner_id: ownerId,
+    designer_id: designerId,
+    name,
+    craft,
+    product_url: values.product_url,
+    category: values.category,
+    audience: values.audience,
+  });
+  if ((error as DbError)?.code === "23505") {
+    const existingId = await findExisting();
+    if (!existingId) return { ok: false, error: "Reload the page and try again." };
+    // The same form sent again carries on below; anything else is a pattern already here.
+    if (existingId !== input.id) return { ok: false, error: `“${name}” is already in your library.`, existingId };
+  } else {
+    fail("save the pattern", error);
+  }
+
+  const id = input.id;
+  for (const field of Object.keys(values)) if (values[field]) await markManual(supabase, ownerId, id, field);
+  await saveAlias(supabase, ownerId, id, designerId, name);
+
+  // The pattern is saved. Trouble with its image or link is reported, never undoes it.
+  let warning: string | undefined;
+  if (input.cover) {
+    try {
+      const saved = await setManualImage(supabase, ownerId, id, "cover", { kind: "file", ...input.cover });
+      if (!saved.ok) warning = saved.error;
+    } catch {
+      warning = "The image couldn't be saved.";
+    }
+  }
+  if (values.product_url) {
+    try {
+      await fillFromPage(supabase, fetcher, ownerId, id, values.product_url);
+    } catch {
+      // Reading the page is a bonus; the link itself is already saved.
+    }
+  }
+  return { ok: true, id, warning };
 }
 
 /** Records that the owner set (or cleared) this field by hand. */
@@ -161,6 +269,14 @@ export async function setManualField(
 export type ImageRole = "cover" | "line_drawing";
 export type ImageInput = { kind: "file"; bytes: ArrayBuffer; type: string } | { kind: "url"; url: string } | { kind: "none" };
 
+/** Why an image can't be stored, or null when it can. */
+function imageProblem(bytes: ArrayBuffer, type: string): string | null {
+  if (!IMAGE_TYPES[type.split(";")[0].trim().toLowerCase()]) return "That isn't a JPEG, PNG, WebP or GIF image.";
+  if (!bytes.byteLength) return "That image is empty.";
+  if (bytes.byteLength > MAX_IMAGE_BYTES) return "That image is over 10 MB.";
+  return null;
+}
+
 const ROLE_LABEL: Record<ImageRole, string> = { cover: "cover", line_drawing: "line drawing" };
 
 async function removeImages(supabase: SupabaseClient, patternId: string, role: ImageRole, keepId?: string) {
@@ -218,11 +334,10 @@ export async function setManualImage(
     bytes = input.bytes;
     type = input.type;
   }
+  const problem = imageProblem(bytes, type);
+  if (problem) return { ok: false, error: problem };
   type = type.split(";")[0].trim().toLowerCase();
   const ext = IMAGE_TYPES[type];
-  if (!ext) return { ok: false, error: "That isn't a JPEG, PNG, WebP or GIF image." };
-  if (!bytes.byteLength) return { ok: false, error: "That image is empty." };
-  if (bytes.byteLength > MAX_IMAGE_BYTES) return { ok: false, error: "That image is over 10 MB." };
 
   const hash = createHash("sha256").update(new Uint8Array(bytes)).digest("hex");
   const path = `${ownerId}/${patternId}/${role}-${hash.slice(0, 16)}.${ext}`;

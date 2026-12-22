@@ -44,7 +44,7 @@ export async function readProject(id: string): Promise<{ project: Project | null
   };
 }
 
-/** Windows and the projects that could still be committed (not in any window yet). */
+/** Windows, and the projects not in any of them (the backlog, plus finished ones). */
 export async function readWindows(): Promise<{ windows: CommitmentWindow[]; uncommitted: Project[] }> {
   await requireOwner();
   const supabase = await createSupabaseServerClient();

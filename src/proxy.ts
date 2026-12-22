@@ -4,8 +4,7 @@ import { getSupabaseConfig } from "@/lib/supabase/config";
 
 // Routes reachable without a session. Everything else requires sign-in.
 // /api/cron checks its own secret (CRON_SECRET) and never serves personal data.
-// /api/cron checks the cron secret; /api/inbound checks the webhook signature.
-const PUBLIC_PATHS = ["/sign-in", "/auth/confirm", "/api/cron", "/api/inbound"];
+const PUBLIC_PATHS = ["/sign-in", "/auth/confirm", "/api/cron"];
 
 function isPublic(pathname: string) {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));

@@ -31,9 +31,9 @@ async function Detail({ params }: { params: PageProps<"/projects/[id]">["params"
         <div>
           {project.commitment ? (
             <p className={styles.note}>
-              In a{" "}
+              In{" "}
               <Link href={`/projects/windows/${project.commitment.windowId}`} className={styles.link}>
-                commitment window
+                {project.commitment.windowName ? `“${project.commitment.windowName}”` : "a project window"}
               </Link>{" "}
               · {project.commitment.xp} XP{project.commitment.earned ? " earned" : " when it’s completed"}.
             </p>

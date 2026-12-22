@@ -19,7 +19,7 @@ export function NewWindowForm({ projects }: { projects: PickableProject[] }) {
           <span>
             Name <span className={styles.hint}>(optional)</span>
           </span>
-          <input name="name" maxLength={200} placeholder="Winter makes" className={styles.input} />
+          <input name="name" maxLength={200} placeholder="Holiday Sewing" className={styles.input} />
         </label>
         <label className={styles.field}>
           <span>Bonus for finishing them all</span>

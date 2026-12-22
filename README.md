@@ -2,7 +2,7 @@
 
 A personal operating system that keeps an organized, continuously updated record of the things I own, make, plan and manage — with minimal intervention from me.
 
-**V1:** the Homegirl shell plus one app, **Pattern Library**, for sewing, knitting and crochet patterns. Buy a pattern, and by the next day it's in the library with its cover and whatever metadata exists, without me doing anything.
+**V1:** the Homegirl shell plus one app, **Pattern Library**, for sewing, knitting and crochet patterns. Add a pattern when you buy it, with its link, cover and designer; missing covers and details are looked up overnight.
 
 - Spec: [Homegirl V1 Spec: Shell and Pattern Library](https://claude.ai/artifact/WFuRrDAyUhMca87pqL2Rwf)
 - Agent guide and principles: [CLAUDE.md](CLAUDE.md)

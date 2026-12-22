@@ -86,7 +86,7 @@ export function ProjectPicker({ projects }: { projects: PickableProject[] }) {
           </ul>
         </fieldset>
       ) : (
-        <p className={styles.muted}>No unfinished projects are free to commit. Add one in the Studio.</p>
+        <p className={styles.muted}>Your backlog is empty. Add a project in the Studio.</p>
       )}
       {finished.length ? (
         <details className={styles.finished}>

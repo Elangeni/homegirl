@@ -2,6 +2,20 @@
 
 A running record of what landed, the decisions behind it, and what's blocked. Newest first.
 
+## December 2026, patterns added by hand and flexible windows (branch `manual-patterns-flexible-windows`)
+
+At the owner's request: patterns are added on purpose rather than imported, and a project window can change when plans do.
+
+| Area | What it does | How it was checked |
+| --- | --- | --- |
+| Add pattern | `/patterns/new`, from a button in the library: name, designer, craft, and optionally a link, cover photo, category and audience. The typed values are marked as the owner's, so lookups never replace them. A pattern already in the library is pointed to, not duplicated. Photos over 3 MB are shrunk in the browser, here and when changing an image. A link to a shop Homegirl can read fills in blanks, as editing a link already did. No project, window or purchase record is made. Everything stays editable on the pattern's page. | 5 database tests. In the browser at phone width: added a pattern with an 18.8 MB photo; a duplicate kept the form filled in. |
+| Imports off | The Resend webhook route, the Takeout upload and the intake panel are gone. The nightly job only looks up covers and details for patterns already in the library. Ravelry syncs only from its button. No imported rows were touched. The email pipeline's code stays in `src/lib/intake/`, unused. | A unit test with every old credential set: no email, Ravelry or network calls. |
+| Window names | Optional. A named window shows its name with "3 of 9 projects completed" underneath; an unnamed one just shows the progress. Numbered names are gone. | Unit tests; both seen in the browser. |
+| Edit window | One screen from "Edit window": rename, reorder, swap in place, send to the backlog, add. The Studio now shows the window's projects in its panel and everything else under Backlog. | 12 database tests; each action used in the browser at phone width. |
+| XP | Editing never writes to the ledger. Before, removing the last unfinished project completed the window and paid the bonus; now the window waits, and the owner wraps it up or adds another project. Finished projects can't be removed or swapped out. Finished projects can only be counted when starting a window, not added to one in progress. | The database tests above; the earlier XP tests still pass. |
+
+**Migration** `20261222000000_flexible_windows.sql`: adds `commitments.position` (filled from the existing order), replaces `add_commitments` and `remove_commitment` with the same signatures, and adds `swap_commitment`, `reorder_commitments` and `finish_window`. Apply it before deploying.
+
 ## December 2026, Whimsy Shop as its own app (branch `whimsy-shop-app`)
 
 The Whimsy Shop is now its own app on the home screen, with a vanilla storefront icon (a blush awning and a sparkle), next to Project Studio and Book Counter. It lives at `/shop`, and the old `/projects/shop` links redirect there permanently. Data, XP and tiers are unchanged: XP is still earned in Project Studio, whose balance token links to the shop. Reward tiers moved into a "Whimsy Shop" section of Settings.

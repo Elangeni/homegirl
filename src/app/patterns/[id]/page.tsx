@@ -73,7 +73,7 @@ function Resources({ items }: { items: PatternDetail["resources"] }) {
   const groups = RESOURCE_GROUPS.map(([label, kinds]) => [label, items.filter((r) => kinds.includes(r.kind))] as const).filter(
     ([, list]) => list.length,
   );
-  if (!groups.length) return <p className={styles.blank}>No files or links yet. They arrive with receipts and Ravelry.</p>;
+  if (!groups.length) return <p className={styles.blank}>No files or links yet.</p>;
   return (
     <>
       {groups.map(([label, list]) => (

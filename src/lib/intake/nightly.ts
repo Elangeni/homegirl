@@ -1,16 +1,13 @@
 /**
- * The nightly run: intake first (so tonight's purchases are in the library), then the
- * Ravelry library sync, then enrichment (so they get covers by morning). Each run is logged in nightly_runs.
+ * The nightly run: looks up covers and details for patterns already in the library.
+ * It never adds a pattern. Patterns are added by hand; reading receipt emails and the
+ * nightly Ravelry sync were turned off in December 2026 (Ravelry can still be synced
+ * from Sources). Each run is logged in nightly_runs.
  * If it fails two nights in a row, the owner gets one email, and no more until a
  * night succeeds again.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { PoliteFetcher } from "../enrich/http";
 import { recordedBatch } from "../enrich/run";
-import { RavelryClient, ravelryCredentialsFromEnv } from "../ravelry/client";
-import { syncRavelry, type RavelrySyncSummary } from "../ravelry/sync";
-import { capFromEnv, modelCallFromEnv } from "./fallback";
-import { processIntake, type IntakeSummary } from "./pipeline";
 
 export type RunRecord = {
   status: "running" | "done" | "failed";
@@ -28,9 +25,6 @@ export function shouldAlert(latestFirst: RunRecord[]): boolean {
 }
 
 export type NightlySummary = {
-  intake: IntakeSummary | null;
-  /** Null when Ravelry isn't set up or the sync failed (see the run's error). */
-  ravelry?: RavelrySyncSummary | null;
   enrichment: {
     batches: number;
     processed: number;
@@ -54,8 +48,6 @@ export async function runNightly(
   const started = Date.now();
   const { data: run } = await supabase.from("nightly_runs").insert({ owner_id: ownerId }).select("id").single();
   const summary: NightlySummary = {
-    intake: null,
-    ravelry: null,
     enrichment: {
       batches: 0,
       processed: 0,
@@ -65,32 +57,6 @@ export async function runNightly(
     },
   };
   const problems: string[] = [];
-
-  try {
-    summary.intake = await processIntake(supabase, ownerId, {
-      budgetMs: Math.min(60_000, env.budgetMs / 3),
-      resendKey: env.resendKey,
-      modelCall: modelCallFromEnv(),
-      capUsd: capFromEnv(),
-    });
-    if (summary.intake.failed)
-      problems.push(`${summary.intake.failed} intake step(s) failed: ${summary.intake.errors.slice(0, 3).join("; ")}`);
-  } catch (error) {
-    problems.push(`Intake: ${error instanceof Error ? error.message : "failed"}`);
-  }
-
-  const ravelry = ravelryCredentialsFromEnv();
-  if (ravelry) {
-    try {
-      summary.ravelry = await syncRavelry(supabase, ownerId, {
-        client: new RavelryClient(ravelry),
-        imageFetcher: new PoliteFetcher(),
-        budgetMs: Math.min(90_000, env.budgetMs / 3),
-      });
-    } catch (error) {
-      problems.push(`Ravelry: ${error instanceof Error ? error.message : "failed"}`);
-    }
-  }
 
   try {
     const e = summary.enrichment;
