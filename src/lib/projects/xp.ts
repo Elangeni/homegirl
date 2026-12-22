@@ -50,9 +50,17 @@ export function windowSummary(commitments: CommitmentState[], bonus: number, com
   };
 }
 
-/** A window's name, or a plain stand-in from its place in the list (1 is the first). */
-export function windowTitle(name: string | null, number: number): string {
-  return name?.trim() || `Window ${number}`;
+/** "3 of 9 projects completed": how far a window has come, in words. */
+export function windowProgress(fulfilled: number, total: number): string {
+  return total ? `${fulfilled} of ${total} ${total === 1 ? "project" : "projects"} completed` : "No projects yet";
+}
+
+/** Moves one item of a list by a step, staying within its ends. */
+export function moveItem<T>(list: T[], index: number, step: number): T[] {
+  const to = Math.min(list.length - 1, Math.max(0, index + step));
+  const next = [...list];
+  next.splice(to, 0, ...next.splice(index, 1));
+  return next;
 }
 
 /** Reads an XP amount from a form: a whole number from 1 (or 0 when allowed) to the cap. */
@@ -91,12 +99,12 @@ export type LedgerEntry = { id: string; kind: XpKind; amount: number; label: str
  * moment. Reversals and spending celebrate nothing. Nothing is stored.
  */
 export type XpMoment =
-  | { kind: "xp"; amount: number; label: string; windowName: string; fulfilled: number; total: number }
-  | { kind: "window"; windowName: string; bonus: number; earned: number; balance: number };
+  | { kind: "xp"; amount: number; label: string; windowName: string | null; fulfilled: number; total: number }
+  | { kind: "window"; windowName: string | null; bonus: number; earned: number; balance: number };
 
 export function momentFor(
   entries: LedgerEntry[],
-  windows: { id: string; title: string; summary: WindowSummary }[],
+  windows: { id: string; name: string | null; summary: WindowSummary }[],
   balance: number,
 ): XpMoment | null {
   const byId = new Map(windows.map((w) => [w.id, w]));
@@ -105,7 +113,7 @@ export function momentFor(
     const w = bonus.windowId ? byId.get(bonus.windowId) : undefined;
     return {
       kind: "window",
-      windowName: w?.title ?? bonus.label,
+      windowName: w?.name ?? null,
       bonus: bonus.amount,
       earned: w?.summary.earned ?? bonus.amount,
       balance,
@@ -118,7 +126,7 @@ export function momentFor(
     kind: "xp",
     amount: earned.reduce((sum, e) => sum + e.amount, 0),
     label: earned.length === 1 ? earned[0].label : `${earned.length} projects`,
-    windowName: w?.title ?? "",
+    windowName: w?.name ?? null,
     fulfilled: w?.summary.fulfilled ?? 0,
     total: w?.summary.total ?? 0,
   };

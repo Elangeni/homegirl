@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { requireOwner } from "@/lib/auth";
 import { enrichmentStatus } from "@/lib/enrich/status";
-import { intakeStatus } from "@/lib/intake/status";
 import { ravelryStatus } from "@/lib/ravelry/status";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { Notice } from "@/ui/Notice";
@@ -13,7 +12,6 @@ import { SystemBar } from "@/ui/SystemBar";
 import { EnrichPanel } from "./EnrichPanel";
 import { RavelryPanel } from "./RavelryPanel";
 import { SeedImportForm } from "./SeedImportForm";
-import { TakeoutForm } from "./TakeoutForm";
 import styles from "./page.module.css";
 
 export const metadata: Metadata = { title: "Sources" };
@@ -100,103 +98,6 @@ async function EnrichmentStatusPanel() {
   );
 }
 
-async function IntakePanel() {
-  const status = await intakeStatus();
-  if (!status) return null;
-  const { address, configured, recognized, received, read, ignored, waiting, failed, unreadable, forwarding, lastNightly, model } =
-    status;
-  const ready = Boolean(address && configured.webhook && configured.api);
-  const stats: [string, number, string][] = [
-    ["Emails received", received, "since setup"],
-    ["Receipts read", read, "added to the library"],
-    ["Ignored", ignored, "not pattern purchases"],
-    ["Waiting", waiting, "next run"],
-    ["Unreadable", unreadable.length, "not read yet"],
-    ["Failed", failed, "retried with backoff"],
-  ];
-  const nightly = lastNightly
-    ? lastNightly.status === "failed"
-      ? `The nightly run on ${when(lastNightly.started_at)} failed: ${lastNightly.error ?? "unknown error"}.`
-      : lastNightly.status === "running"
-        ? `The nightly run started ${when(lastNightly.started_at)} and is running or stopped early.`
-        : `Last nightly run: ${when(lastNightly.finished_at ?? lastNightly.started_at)}.`
-    : "The nightly run hasn’t happened yet.";
-  return (
-    <div className={styles.status}>
-      {ready ? (
-        <p className={styles.text}>
-          Forwarding address: <strong>{address}</strong>. A Gmail filter sends pattern receipts here.
-        </p>
-      ) : (
-        <Notice tone="delayed" tag="Setup needed" title="Live intake isn’t connected yet">
-          Still to set in Vercel:{" "}
-          {[
-            !address && "the forwarding address (HOMEGIRL_INBOUND_ADDRESS)",
-            !configured.webhook && "the webhook secret (RESEND_WEBHOOK_SECRET)",
-            !configured.api && "the Resend API key (RESEND_API_KEY)",
-          ]
-            .filter(Boolean)
-            .join(", ")}
-          . See docs/setup.md, “Live intake”.
-        </Notice>
-      )}
-      {forwarding ? (
-        <Notice tag="Confirm forwarding" title="Gmail asked to confirm forwarding">
-          {forwarding.confirmUrl ? (
-            <>
-              <a href={forwarding.confirmUrl} rel="noreferrer noopener" target="_blank">
-                Open Gmail’s confirmation link
-              </a>
-              {forwarding.code ? " or enter " : "."}
-            </>
-          ) : (
-            "Enter "
-          )}
-          {forwarding.code ? (
-            <>
-              the code <strong>{forwarding.code}</strong> in Gmail’s forwarding settings.
-            </>
-          ) : null}
-        </Notice>
-      ) : null}
-      <dl className={styles.stats}>
-        {stats.map(([label, value, note]) => (
-          <div key={label} className={styles.stat}>
-            <dt>{label}</dt>
-            <dd>
-              <span className={styles.statValue}>{value}</span> <span className={styles.statNote}>{note}</span>
-            </dd>
-          </div>
-        ))}
-      </dl>
-      <p className={styles.text}>
-        {nightly} Recognized: {recognized.map((r) => r.description).join("; ")}.{" "}
-        {model.on
-          ? `Anything else is read by Claude Haiku: US$${model.spentUsd.toFixed(2)} of US$${model.capUsd.toFixed(2)} used this month.`
-          : "Anything else waits under Unreadable until the Claude Haiku reader is set up (ANTHROPIC_API_KEY)."}{" "}
-        Emails that aren’t pattern purchases are deleted, and only counted.
-      </p>
-      {unreadable.length ? (
-        <details className={styles.runs}>
-          <summary>Unreadable emails</summary>
-          <ul className={styles.runList}>
-            {unreadable.map((u) => (
-              <li key={u.id}>
-                {u.receivedAt ? `${when(u.receivedAt)} · ` : ""}
-                {u.from ?? "unknown sender"} · {u.subject || "(no subject)"}
-                {u.reason ? ` · ${u.reason}` : ""}
-              </li>
-            ))}
-          </ul>
-          <p className={styles.text}>
-            Each one becomes a sanitized test fixture so a parser can learn its layout; nothing is guessed meanwhile.
-          </p>
-        </details>
-      ) : null}
-    </div>
-  );
-}
-
 async function RavelrySection() {
   const status = await ravelryStatus();
   if (!status) return null;
@@ -216,7 +117,7 @@ async function RavelrySection() {
           [
             ["Library items filed", filed, s ? `of ${s.libraryItems} on Ravelry` : "so far"],
             ["Patterns from Ravelry", patterns, "in the library"],
-            ["Still to file", s?.remaining ?? 0, s?.remaining ? "next run continues" : "all caught up"],
+            ...(s ? [["Still to file", s.remaining, s.remaining ? "sync to continue" : "all caught up"]] : []),
           ] as [string, number, string][]
         ).map(([label, value, note]) => (
           <div key={label} className={styles.stat}>
@@ -231,8 +132,8 @@ async function RavelrySection() {
         {lastRun
           ? lastRun.error
             ? `The sync on ${when(lastRun.at)} failed: ${lastRun.error.replace(/^Ravelry: /, "")}`
-            : `Last synced ${when(lastRun.at)}: ${s?.processed ?? 0} items filed, ${s?.newPatterns ?? 0} new patterns, ${s?.covers ?? 0} covers.`
-          : "It hasn’t run on its own yet; it runs with the nightly run, or now with the button."}
+            : `Last nightly sync, ${when(lastRun.at)}: ${s?.processed ?? 0} items filed, ${s?.newPatterns ?? 0} new patterns, ${s?.covers ?? 0} covers.`
+          : "Nothing is brought in until you press the button."}
       </p>
       <RavelryPanel configured={configured} />
     </div>
@@ -273,37 +174,13 @@ export default function SourcesPage() {
             </Suspense>
             <EnrichPanel />
           </section>
-          <section className={styles.section} aria-labelledby="intake-heading">
-            <h2 id="intake-heading" className={styles.heading}>
-              Live intake
-            </h2>
-            <p className={styles.text}>
-              Pattern receipts forwarded from Gmail are read and filed into the library, usually within a minute and
-              always by the next morning. Only the receipt is kept, privately; pattern files stay where you bought them.
-            </p>
-            <Suspense fallback={<p className={styles.text}>&nbsp;</p>}>
-              <IntakePanel />
-            </Suspense>
-          </section>
-          <section className={styles.section} aria-labelledby="takeout-heading">
-            <h2 id="takeout-heading" className={styles.heading}>
-              Email history
-            </h2>
-            <p className={styles.text}>
-              Brings in patterns bought before live intake, from a Google Takeout export of your mail. Your browser reads
-              the file and sends only the emails that look like pattern purchases; the rest never leave your computer.
-              They’re read by the same readers as new receipts, a batch each night, and show under Live intake while
-              they wait. An email that was also forwarded is only counted once.
-            </p>
-            <TakeoutForm />
-          </section>
           <section className={styles.section} aria-labelledby="ravelry-heading">
             <h2 id="ravelry-heading" className={styles.heading}>
               Ravelry
             </h2>
             <p className={styles.text}>
-              Your Ravelry library is checked every night, so knitting and crochet patterns you buy or add there arrive
-              even without an email. Details and the cover come from the pattern’s Ravelry page; PDFs stay in your Ravelry
+              Brings in the knitting and crochet patterns from your Ravelry library, only when you press the button.
+              Details and the cover come from the pattern’s Ravelry page; PDFs stay in your Ravelry
               library and are linked, not copied. Homegirl only reads from Ravelry, never changes anything there.
             </p>
             <Suspense fallback={<p className={styles.text}>&nbsp;</p>}>

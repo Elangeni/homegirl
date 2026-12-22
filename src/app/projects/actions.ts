@@ -8,16 +8,19 @@ import {
   createWindow,
   deleteWindow,
   entriesSince,
+  finishWindow,
   itemsFromForm,
   latestEntryAt,
   listWindows,
   readBalance,
   removeCommitment,
+  reorderWindow,
   setCommitmentXp,
+  swapCommitment,
   updateWindow,
 } from "@/lib/projects/commitments";
 import { createProject, setArchived, setProjectImage, updateProject, type Result } from "@/lib/projects/data";
-import { momentFor, type XpMoment } from "@/lib/projects/xp";
+import { DEFAULT_COMMITMENT_XP, momentFor, type XpMoment } from "@/lib/projects/xp";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type FormState =
@@ -105,7 +108,7 @@ export async function archiveProject(projectId: string, archived: boolean): Prom
   return state(await withClient((s) => setArchived(s, projectId, archived)));
 }
 
-/** Starts a commitment window with its first projects. */
+/** Starts a window with its first projects. */
 export async function startWindow(_prev: FormState, formData: FormData): Promise<FormState> {
   const items = itemsFromForm(formData);
   if (!items.ok) return { status: "error", message: items.error };
@@ -122,26 +125,41 @@ export async function startWindow(_prev: FormState, formData: FormData): Promise
   redirect(`/projects/windows/${result.value}`);
 }
 
-/** Adds more projects to an open window. Adding a finished one awards its XP at once. */
-export async function addCommitments(windowId: string, _prev: FormState, formData: FormData): Promise<FormState> {
-  const items = itemsFromForm(formData);
-  if (!items.ok) return { status: "error", message: items.error };
-  const { result, celebrate } = await withCelebration(formData.get("includeFinished") === "1" ? "completed" : null, (s) =>
-    addToWindow(s, windowId, items.value!, formData.get("includeFinished") === "1"),
-  );
-  return state(result, celebrate);
+/** Adds one backlog project to the end of an open window. Earns nothing by itself. */
+export async function addToOpenWindow(windowId: string, projectId: string): Promise<FormState> {
+  return state(await withClient((s) => addToWindow(s, windowId, [{ projectId, xp: DEFAULT_COMMITMENT_XP }], false)));
 }
 
-export async function dropCommitment(commitmentId: string): Promise<FormState> {
+/** Moves an unfinished project back to the backlog. */
+export async function moveToBacklog(commitmentId: string): Promise<FormState> {
   return state(await withClient((s) => removeCommitment(s, commitmentId)));
+}
+
+export async function swapProject(commitmentId: string, projectId: string): Promise<FormState> {
+  return state(await withClient((s) => swapCommitment(s, commitmentId, projectId)));
+}
+
+export async function reorderProjects(windowId: string, commitmentIds: string[]): Promise<FormState> {
+  return state(await withClient((s) => reorderWindow(s, windowId, commitmentIds)));
+}
+
+/** Wraps up a window whose projects are all done. */
+export async function wrapUpWindow(windowId: string): Promise<FormState> {
+  const { result, celebrate } = await withCelebration("completed", (s) => finishWindow(s, windowId));
+  return state(result, celebrate);
 }
 
 export async function changeCommitmentXp(commitmentId: string, xp: string): Promise<FormState> {
   return state(await withClient((s) => setCommitmentXp(s, commitmentId, xp)));
 }
 
-export async function saveWindow(windowId: string, _prev: FormState, formData: FormData): Promise<FormState> {
-  const result = await withClient((s) => updateWindow(s, windowId, { name: formData.get("name"), bonus: formData.get("bonus") }));
+export async function renameWindow(windowId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const result = await withClient((s) => updateWindow(s, windowId, { name: formData.get("name") }));
+  return state(result.ok ? { ok: true, note: "Saved." } : result);
+}
+
+export async function saveBonus(windowId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const result = await withClient((s) => updateWindow(s, windowId, { bonus: formData.get("bonus") }));
   return state(result.ok ? { ok: true, note: "Saved." } : result);
 }
 

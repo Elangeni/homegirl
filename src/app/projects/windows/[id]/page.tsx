@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { STATUSES } from "@/lib/projects/model";
 import { readWindows } from "@/lib/projects/server";
+import { BackLink } from "@/ui/BackLink";
 import { Celebrations } from "@/ui/Celebration";
 import { Eyebrow } from "@/ui/Eyebrow";
 import { PageContent } from "@/ui/PageContent";
@@ -11,27 +11,39 @@ import { PageHeader } from "@/ui/PageHeader";
 import { SystemBar } from "@/ui/SystemBar";
 import { StatusSelect } from "../../StatusSelect";
 import { pickable } from "../pick";
-import { AddMore, CommitmentControls, WindowSettings } from "../WindowControls";
+import { WindowExtras, WindowName } from "../WindowDetails";
+import { WindowEditor } from "../WindowEditor";
 import { WindowPanel } from "../WindowPanel";
 import styles from "../windows.module.css";
 
-export const metadata: Metadata = { title: "Commitment window" };
-
-const STATUS = Object.fromEntries(STATUSES.map((s) => [s.value, s.label]));
+export const metadata: Metadata = { title: "Project window" };
 
 async function Detail({ params }: { params: PageProps<"/projects/windows/[id]">["params"] }) {
   const { id } = await params;
   const { windows, uncommitted } = await readWindows();
   const w = windows.find((x) => x.id === id);
   if (!w) notFound();
-  const open = !w.completedAt;
+  if (!w.completedAt) {
+    return (
+      <>
+        <PageHeader eyebrow="Project Studio" title="Edit window." />
+        <WindowName windowId={w.id} name={w.name} />
+        <WindowPanel window={w} link={false} />
+        <WindowEditor window={w} backlog={pickable(uncommitted.filter((p) => p.status !== "completed"))} />
+        <details className={styles.finished}>
+          <summary>Bonus and delete</summary>
+          <WindowExtras windowId={w.id} bonus={w.bonusXp} />
+        </details>
+      </>
+    );
+  }
   return (
     <>
-      <PageHeader eyebrow="Project Studio · Commitment window" title={w.title} />
-      <WindowPanel window={w} compact={false} />
+      <PageHeader eyebrow="Project Studio" title="Finished window." />
+      <WindowPanel window={w} link={false} />
       <section>
         <Eyebrow as="h2" tone="muted">
-          Commitments ({w.commitments.length})
+          Projects ({w.commitments.length})
         </Eyebrow>
         <ul className={styles.commitments}>
           {w.commitments.map((c) => (
@@ -40,31 +52,17 @@ async function Detail({ params }: { params: PageProps<"/projects/windows/[id]">[
                 <Link href={`/projects/${c.project.id}`} className={styles.commitmentName}>
                   {c.project.name}
                 </Link>
-                <span className={styles.muted}>
-                  {STATUS[c.project.status]}
-                  {c.project.archived ? " · Archived" : ""}
-                </span>
+                {c.project.archived ? <span className={styles.muted}>Archived</span> : null}
               </span>
               <span className={styles.actions}>
-                <CommitmentControls commitment={c} editable={open} />
+                <span className={styles.done}>✦ {c.xp} XP earned</span>
                 {!c.project.archived ? <StatusSelect projectId={c.project.id} status={c.project.status} name={c.project.name} /> : null}
               </span>
             </li>
           ))}
         </ul>
       </section>
-      {open ? (
-        <section className={styles.form}>
-          <Eyebrow as="h2" tone="muted">
-            Commit to more
-          </Eyebrow>
-          <AddMore windowId={w.id} projects={pickable(uncommitted)} />
-        </section>
-      ) : null}
-      <details className={styles.finished}>
-        <summary>Window name and bonus</summary>
-        <WindowSettings windowId={w.id} name={w.name} bonus={w.bonusXp} complete={!open} />
-      </details>
+      <WindowName windowId={w.id} name={w.name} />
     </>
   );
 }
@@ -75,9 +73,7 @@ export default function WindowPage(props: PageProps<"/projects/windows/[id]">) {
       <SystemBar />
       <Celebrations />
       <PageContent className={styles.page}>
-        <Link href="/projects" className={styles.link}>
-          ← Project Studio
-        </Link>
+        <BackLink href="/projects">Project Studio</BackLink>
         <Suspense fallback={<p className={styles.muted}>Loading…</p>}>
           <Detail params={props.params} />
         </Suspense>

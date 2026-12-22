@@ -105,6 +105,23 @@
   min-width: 0;
 }
 
+/* The backlog, set apart from the window above it */
+
+.backlog {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 8px;
+}
+
+.sectionTitle {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--type-title-size);
+  line-height: var(--type-title-line);
+  letter-spacing: var(--type-title-track);
+}
+
 /* Projects grouped by status */
 
 .groups {

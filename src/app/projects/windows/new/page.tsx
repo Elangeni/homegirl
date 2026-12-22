@@ -10,7 +10,7 @@ import { NewWindowForm } from "../NewWindowForm";
 import { pickable } from "../pick";
 import styles from "../windows.module.css";
 
-export const metadata: Metadata = { title: "New commitment window" };
+export const metadata: Metadata = { title: "New window" };
 
 async function Form() {
   const { windows, uncommitted } = await readWindows();
@@ -20,9 +20,9 @@ async function Form() {
       <Notice title="You have a window open">
         Finish{" "}
         <Link href={`/projects/windows/${open.id}`} className={styles.link}>
-          {open.title}
+          {open.name ?? "your current window"}
         </Link>{" "}
-        first, or add more projects to it.
+        first, or edit it to change what’s in it.
       </Notice>
     );
   }
@@ -39,7 +39,7 @@ export default function NewWindowPage() {
         </Link>
         <PageHeader eyebrow="Project Studio" title="A new window." />
         <p>
-          Choose the projects you’ll finish before moving on. There’s no deadline: the window is done when they are. Each
+          Choose the projects you’d like to finish next. There’s no deadline, and you can swap them whenever plans change. Each
           project earns its XP when you mark it completed, and finishing them all earns the bonus.
         </p>
         <Suspense fallback={<p className={styles.muted}>Loading…</p>}>

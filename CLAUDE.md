@@ -1,7 +1,7 @@
 # Homegirl — agent guide
 
 The source of truth is the living spec: **Homegirl V1 Spec: Shell and Pattern Library**
-(https://claude.ai/artifact/WFuRrDAyUhMca87pqL2Rwf). Read it before building. If this file and the spec disagree, the spec wins.
+(https://claude.ai/artifact/WFuRrDAyUhMca87pqL2Rwf). Read it before building. If this file and the spec disagree, the spec wins, except where this file says the owner has since changed something (marked "owner, December 2026").
 
 ## What Homegirl is
 
@@ -9,11 +9,11 @@ A personal operating system that keeps an organized, continuously updated record
 
 **V1 = the Homegirl shell + Pattern Library** (sewing, knitting, crochet patterns) **+ Project Studio** (a light list of craft projects and commitment windows that earn XP; added in the December 2026 sprint) **+ Whimsy Shop** (its own app at `/shop`, where XP earned in Project Studio buys treats; its data lives with Project Studio's) **+ Book Counter** (a tally of books finished this year, at the owner's request; one number and a + button).
 
-Acceptance criterion: the owner buys a pattern, and by the next day it is in the library with its cover image (or line drawing) and whatever metadata exists — with no forwarding, uploading, approving, or re-logging-in after one-time setup.
+Patterns are added by hand (owner, December 2026; this replaces the spec's automatic-intake acceptance criterion). The owner adds a pattern on `/patterns/new` when they buy one: name, designer, craft, and optionally a link, cover, category and audience. Nothing imports patterns on its own: no email reading and no scheduled Ravelry sync. Adding a pattern never creates a project or touches a window. Covers and details for patterns already in the library are still looked up nightly.
 
 ## Principles (non-negotiable)
 
-- Automate collection, enrichment, categorization and linking; ask only when automation can't resolve something.
+- Automate enrichment, categorization and linking; ask only when automation can't resolve something.
 - **Never fabricate.** A missing value stays blank. Descriptions are never written by a model. Placeholders are plain (name only), never stock or generated images.
 - Record where every value came from. **Manual corrections always win** over later automated runs; clearing a field by hand is a manual value too.
 - Uncertain results go to a passive review queue — no notifications, no badge pressure beyond a quiet count.
@@ -30,21 +30,20 @@ Acceptance criterion: the owner buys a pattern, and by the next day it is in the
 
 ## Out of scope for V1
 
-Purchases & Deliveries, personality/face system, voice, fabric/yarn/notions inventory (shopping goals count slots, not stash), mobile apps, custom domain, device-specific layouts, paper-pattern storage locations, copies of pattern PDFs. Do not build these.
+Automatic pattern imports (turned off by the owner, December 2026), Purchases & Deliveries, personality/face system, voice, fabric/yarn/notions inventory (shopping goals count slots, not stash), mobile apps, custom domain, device-specific layouts, paper-pattern storage locations, copies of pattern PDFs. Do not build these.
 
 ## Stack (defaults; swap only for a simpler fit)
 
 - Supabase — Postgres, storage, auth (single user), scheduled jobs (pg_cron + Edge Functions, one queue item per call)
 - Next.js on Vercel, deployed from GitHub
-- Resend inbound address ← Gmail filter; signed (Svix) webhook → Supabase function
-- Ravelry API with a personal key (daily library sync)
-- Claude Haiku with structured output, fallback only
+- Ravelry API with a personal key (library sync, only when the owner presses the button on Sources)
+- Dormant: the receipt-email pipeline in `src/lib/intake/` (parsers, Takeout reader, Claude Haiku fallback). Nothing calls it except `nightly.ts`, which only runs enrichment. Don't reconnect it unless the owner asks.
 
 The Pi, phone and laptop are independent clients; the Pi only runs Chromium in kiosk mode pointed at the hosted app.
 
 ## Data model
 
-Eight pattern-specific tables: `patterns`, `designers`, `acquisitions`, `copies`, `resources`, `sources`, `assets`, `field_values` (+ `jobs`, `review_items`, `enrichment_runs`, `preferences`). Project Studio has `projects`, `commitment_windows`, `commitments` (one per project, ever, with its XP), `xp_entries` (the ledger), `rewards`, `reward_tiers` (five fixed keys; a reward's price is its tier's, set by the database; repricing a tier never touches redeemed rewards or the ledger) and `reward_redemptions`. A window completes when every commitment holds a live award. The older `shopping_goals`, `goal_slots` and `goal_slot_projects` keep their rows for history and export but are no longer shown. Book Counter has `book_tallies`: one row per press, keyed by an id the browser makes, with the local year. New tables must be added to `EXPORT_TABLES` in `src/lib/export/tables.ts` (a test enforces this). Craft is a first-class field. Format, acquisition method, collection/membership and seller are separate fields. See the spec for fields, deterministic keys and release-type handling.
+Eight pattern-specific tables: `patterns`, `designers`, `acquisitions`, `copies`, `resources`, `sources`, `assets`, `field_values` (+ `jobs`, `review_items`, `enrichment_runs`, `preferences`). Project Studio has `projects`, `commitment_windows`, `commitments` (one per project, ever, with its XP), `xp_entries` (the ledger), `rewards`, `reward_tiers` (five fixed keys; a reward's price is its tier's, set by the database; repricing a tier never touches redeemed rewards or the ledger) and `reward_redemptions`. A window is a flexible plan: while it's open, unfinished projects can be added, moved back to the backlog, swapped and reordered, and none of that writes to the ledger. `commitments.position` is the order. Finished projects stay, with their XP. A window completes when its last unfinished project is finished; if the last unfinished one was moved out instead, the owner wraps it up (`finish_window`), which pays the bonus once. Window names are optional and never made up: no "Window 2". The older `shopping_goals`, `goal_slots` and `goal_slot_projects` keep their rows for history and export but are no longer shown. Book Counter has `book_tallies`: one row per press, keyed by an id the browser makes, with the local year. New tables must be added to `EXPORT_TABLES` in `src/lib/export/tables.ts` (a test enforces this). Craft is a first-class field. Format, acquisition method, collection/membership and seller are separate fields. See the spec for fields, deterministic keys and release-type handling.
 
 ## Engineering rules
 
@@ -68,8 +67,8 @@ Eight pattern-specific tables: `patterns`, `designers`, `acquisitions`, `copies`
 1. Foundation (built; see docs/setup.md for the account steps) — repo, Supabase, Vercel, sign-in, empty shell with app switcher, Pi kiosk; keyed schema, fixture sanitizer, secret scanning.
 2. Import the seed catalog (built; upload on Sources) — 194-row CSV.
 3. Enrich the backfill (top 6 sewing designers first); review queue; inline editing with manual-wins.
-4. Live intake (Resend, Gmail filter, Ravelry sync, Sources page, failure alert) — the acceptance test. (Resend webhook, pipeline, Shopify parser, Sources panel and nightly alert built; Claude Haiku reader for unfamiliar receipts; daily Ravelry library sync, set up in docs/setup.md §7.)
-5. Historical import (Takeout + full Ravelry sync). (Takeout upload on Sources built; see docs/setup.md §7.)
+4. Live intake (Resend, Gmail filter, Ravelry sync, Sources page, failure alert). Turned off December 2026 in favor of adding patterns by hand. (Resend webhook, pipeline, Shopify parser, Sources panel and nightly alert built; Claude Haiku reader for unfamiliar receipts; daily Ravelry library sync, set up in docs/setup.md §7.)
+5. Historical import (Takeout + full Ravelry sync). (Takeout upload built, then removed with email intake.)
 6. Browsing (grid/list, cover/drawing toggle, favorites, sorting), styled from Figma. (Built in the December 2026 sprint, with garment fallbacks, the new palette, the clock launcher and data export.)
 7. Project Studio — projects by status (built in the December 2026 sprint), then commitment windows, XP and the Whimsy Shop, replacing shopping goals.
 

@@ -10,10 +10,22 @@
   gap: 12px;
 }
 
+.topRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+}
+
 .search {
   display: flex;
+  flex: 1 1 280px;
   gap: 8px;
   max-width: 640px;
+}
+
+.add {
+  align-self: flex-start;
 }
 
 .searchInput {

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import type { CommitmentWindow } from "@/lib/projects/commitments";
 import type { Project } from "@/lib/projects/data";
-import { PROJECT_CRAFTS } from "@/lib/projects/model";
+import { PROJECT_CRAFTS, type ProjectStatus } from "@/lib/projects/model";
 import { readStudio } from "@/lib/projects/server";
 import { Eyebrow } from "@/ui/Eyebrow";
 import { Notice } from "@/ui/Notice";
@@ -20,49 +20,64 @@ export const metadata: Metadata = { title: "Project Studio" };
 
 const CRAFT = Object.fromEntries(PROJECT_CRAFTS.map((c) => [c.value, c.label]));
 
-function commitmentNote(p: Project, windows: CommitmentWindow[]): string | null {
-  if (!p.commitment) return null;
-  const w = windows.find((x) => x.id === p.commitment!.windowId);
-  return `${w?.title ?? "Committed"} · ${p.commitment.xp} XP${p.commitment.earned ? " earned" : ""}`;
+function ProjectRow({ id, name, meta, status }: { id: string; name: string; meta: string; status: ProjectStatus | null }) {
+  return (
+    <li className={styles.project}>
+      <div className={styles.projectText}>
+        <Link href={`/projects/${id}`} className={styles.projectName}>
+          {name}
+        </Link>
+        <span className={styles.projectMeta}>{meta}</span>
+      </div>
+      {status ? <StatusSelect projectId={id} status={status} name={name} /> : null}
+    </li>
+  );
 }
 
-function Group({ label, projects, windows, collapsed }: { label: string; projects: Project[]; windows: CommitmentWindow[]; collapsed?: boolean }) {
-  if (!projects.length) return null;
-  const list = (
+/** The projects in an open window, inside its panel. */
+function WindowProjects({ window: w }: { window: CommitmentWindow }) {
+  return (
     <ul className={styles.projects}>
-      {projects.map((p) => (
-        <li key={p.id} className={styles.project}>
-          <div className={styles.projectText}>
-            <Link href={`/projects/${p.id}`} className={styles.projectName}>
-              {p.name}
-            </Link>
-            <span className={styles.projectMeta}>
-              {[CRAFT[p.craft], p.patternName, commitmentNote(p, windows)].filter(Boolean).join(" · ")}
-            </span>
-          </div>
-          <StatusSelect projectId={p.id} status={p.status} name={p.name} />
-        </li>
+      {w.commitments.map(({ id, xp, earned, project: p }) => (
+        <ProjectRow
+          key={id}
+          id={p.id}
+          name={p.name}
+          meta={[CRAFT[p.craft], `${xp} XP${earned ? " earned" : ""}`, p.archived ? "Archived" : null].filter(Boolean).join(" · ")}
+          status={p.archived ? null : p.status}
+        />
       ))}
     </ul>
   );
+}
+
+function Group({ label, projects }: { label: string; projects: Project[] }) {
+  if (!projects.length) return null;
   return (
     <section className={styles.group}>
-      {collapsed ? (
-        <details>
-          <summary className={styles.groupSummary}>
-            {label} ({projects.length})
-          </summary>
-          {list}
-        </details>
-      ) : (
-        <>
-          <Eyebrow as="h2" tone="muted">
-            {label} ({projects.length})
-          </Eyebrow>
-          {list}
-        </>
-      )}
+      <Eyebrow as="h3" tone="muted">
+        {label} ({projects.length})
+      </Eyebrow>
+      <ProjectRows projects={projects} />
     </section>
+  );
+}
+
+function ProjectRows({ projects }: { projects: Project[] }) {
+  return (
+    <ul className={styles.projects}>
+      {projects.map((p) => (
+        <ProjectRow
+          key={p.id}
+          id={p.id}
+          name={p.name}
+          meta={[CRAFT[p.craft], p.patternName, p.commitment?.windowName, p.commitment?.earned ? `${p.commitment.xp} XP earned` : null]
+            .filter(Boolean)
+            .join(" · ")}
+          status={p.status}
+        />
+      ))}
+    </ul>
   );
 }
 
@@ -70,7 +85,11 @@ async function Studio() {
   const { projects, windows, balance, archivedCount } = await readStudio();
   const open = windows.filter((w) => !w.completedAt);
   const past = windows.length - open.length;
-  const by = (status: string) => projects.filter((p) => p.status === status);
+  // A project shows once: in its open window, in the backlog, or under Completed.
+  const elsewhere = projects.filter((p) => !open.some((w) => w.id === p.commitment?.windowId));
+  const by = (status: ProjectStatus) => elsewhere.filter((p) => p.status === status);
+  const completed = by("completed");
+  const backlogCount = elsewhere.length - completed.length;
   return (
     <>
       <Link href="/shop" className={styles.balance} aria-label={`${balance} XP. Visit the Whimsy Shop`}>
@@ -78,27 +97,42 @@ async function Studio() {
         <span className={styles.balanceLabel}>Whimsy Shop →</span>
       </Link>
       {open.map((w) => (
-        <WindowPanel key={w.id} window={w} />
+        <WindowPanel key={w.id} window={w}>
+          <WindowProjects window={w} />
+        </WindowPanel>
       ))}
       {!open.length ? (
-        <Notice title={windows.length ? "Ready for your next window?" : "No commitment window yet"}>
+        <Notice title={windows.length ? "Ready for your next window?" : "No project window yet"}>
           <Link href="/projects/windows/new" className={styles.link}>
-            Start a commitment window
+            Start a window
           </Link>{" "}
           with the projects you want to finish next. Each one earns XP when it’s done.
         </Notice>
       ) : null}
-      <QuickAdd />
-      {projects.length ? (
-        <div className={styles.groups}>
-          <Group label="In progress" projects={by("in_progress")} windows={windows} />
-          <Group label="Planned" projects={by("planned")} windows={windows} />
-          <Group label="Paused" projects={by("paused")} windows={windows} />
-          <Group label="Completed" projects={by("completed")} windows={windows} collapsed />
+      <section className={styles.backlog} aria-labelledby="backlog">
+        <div>
+          <h2 id="backlog" className={styles.sectionTitle}>
+            Backlog
+          </h2>
+          <p className={styles.muted}>Everything you’d like to make that isn’t in your window.</p>
         </div>
-      ) : (
-        <p className={styles.muted}>No projects yet. Add one above.</p>
-      )}
+        <QuickAdd />
+        {backlogCount ? (
+          <div className={styles.groups}>
+            <Group label="In progress" projects={by("in_progress")} />
+            <Group label="Planned" projects={by("planned")} />
+            <Group label="Paused" projects={by("paused")} />
+          </div>
+        ) : (
+          <p className={styles.muted}>Nothing waiting. Add a project above.</p>
+        )}
+      </section>
+      {completed.length ? (
+        <details>
+          <summary className={styles.groupSummary}>Completed ({completed.length})</summary>
+          <ProjectRows projects={completed} />
+        </details>
+      ) : null}
       <p className={styles.footer}>
         {[
           archivedCount ? (

@@ -1,45 +1,39 @@
-import Link from "next/link";
+import type { ReactNode } from "react";
 import type { CommitmentWindow } from "@/lib/projects/commitments";
+import { windowProgress } from "@/lib/projects/xp";
+import { ButtonLink } from "@/ui/Button";
 import styles from "./windows.module.css";
 
 /**
- * A window at a glance: how many commitments are finished, as a string of beads with
- * the bonus star at the end, and the XP earned and still to come. Completion only:
- * no dates, pace or percentages.
+ * A window at a glance: how many of its projects are finished, as a string of beads with
+ * the bonus star at the end, and the XP earned and still to come. A named window leads
+ * with its name; an unnamed one leads with its progress. Completion only: no dates, pace
+ * or percentages.
  */
-export function WindowPanel({ window: w, compact = true }: { window: CommitmentWindow; compact?: boolean }) {
+export function WindowPanel({ window: w, link = true, children }: { window: CommitmentWindow; link?: boolean; children?: ReactNode }) {
   const { fulfilled, total, earned, available, bonus, complete } = w.summary;
+  const progress = windowProgress(fulfilled, total);
   return (
     <section className={`${styles.panel} ${complete ? styles.panelDone : ""}`} aria-labelledby={`window-${w.id}`}>
       <div className={styles.head}>
         <div>
           <p className={styles.kicker}>{complete ? "Finished window" : "Current window"}</p>
           <h2 id={`window-${w.id}`} className={styles.name}>
-            {compact ? (
-              <Link href={`/projects/windows/${w.id}`} className={styles.nameLink}>
-                {w.title}
-              </Link>
-            ) : (
-              w.title
-            )}
+            {w.name ?? progress}
           </h2>
+          {w.name ? <p className={styles.count}>{progress}</p> : null}
         </div>
-        <p className={styles.count}>
-          <strong>{fulfilled}</strong> of {total} done
-        </p>
+        {link ? (
+          <ButtonLink href={`/projects/windows/${w.id}`} variant="quiet">
+            {complete ? "See window" : "Edit window"}
+          </ButtonLink>
+        ) : null}
       </div>
-      <div
-        className={styles.beads}
-        role="meter"
-        aria-valuemin={0}
-        aria-valuemax={total}
-        aria-valuenow={fulfilled}
-        aria-label={`${w.title}: ${fulfilled} of ${total} commitments finished`}
-      >
+      <div className={styles.beads} aria-hidden="true">
         {w.commitments.map((c) => (
           <span key={c.id} className={c.earned ? styles.beadDone : styles.bead} title={c.project.name} />
         ))}
-        <span className={complete ? styles.starDone : styles.star} title={`Window bonus: ${bonus} XP`} aria-hidden="true">
+        <span className={complete ? styles.starDone : styles.star} title={`Window bonus: ${bonus} XP`}>
           ✦
         </span>
       </div>
@@ -54,11 +48,7 @@ export function WindowPanel({ window: w, compact = true }: { window: CommitmentW
           </>
         )}
       </p>
-      {compact ? (
-        <Link href={`/projects/windows/${w.id}`} className={styles.more}>
-          {complete ? "See this window" : "See and change commitments"}
-        </Link>
-      ) : null}
+      {children}
     </section>
   );
 }

@@ -60,7 +60,7 @@ npm run lint && npm run typecheck && npm test && npm run check:secrets && npm ru
    - `SUPABASE_SECRET_KEY`: Supabase → Project Settings → API keys → Secret key.
    - `CRON_SECRET`: any random string of at least 16 characters, for example from `openssl rand -hex 24`.
 
-   `vercel.json` schedules `/api/cron/nightly` daily at 10:00 UTC. It processes any queued intake emails, then runs a batch of enrichment, and records the run in `nightly_runs`. Without these two variables the job refuses to run, and enrichment only happens when you press **Look up details** on Sources.
+   `vercel.json` schedules `/api/cron/nightly` daily at 10:00 UTC. It looks up covers and details for patterns already in the library (it never adds patterns), and records the run in `nightly_runs`. Without these two variables the job refuses to run, and enrichment only happens when you press **Look up details** on Sources.
 4. Every merge to `main` deploys. Pull requests get preview deployments.
 
 ## 4. After pulling new migrations
@@ -72,6 +72,8 @@ supabase db push
 ```
 
 This is additive: it creates the enrichment run log, browsing preferences, Project Studio tables and the live intake pieces (the `nightly_runs` log and a private `inbound-email` bucket), and changes no existing rows.
+
+`20261222000000_flexible_windows.sql` must be applied **before** deploying the code that uses it: Project Studio reads its new column. The version of the app already running keeps working with it.
 
 ## 5. First image backfill
 
@@ -94,61 +96,30 @@ Any of these works:
 
 The shopping goal's slots name people, so they stay out of this public repository. To set the goal up, open **Project Studio → Set up a shopping goal**. Paste one slot per line, with alternatives joined by ` OR `. Optionally add a craft in parentheses and a status in brackets, for example `Socks (knitting)` or `Tote (leatherwork) [completed]`. Setting up the same goal twice changes nothing.
 
-## 7. Live intake (Resend + Gmail filter)
+## 7. Adding patterns
 
-Receipts reach Homegirl by a Gmail filter that forwards them to a Resend receiving address. Resend calls a signed webhook, and the app reads the email, files the patterns and keeps the receipt privately. The nightly run catches anything the webhook missed.
+Patterns are added by hand: **Pattern Library → Add pattern**. Nothing is imported automatically.
 
-1. **Resend account.** Sign up at [resend.com](https://resend.com) and stay on the free plan. Under **Receiving**, note your receiving address. Use an address on Resend's managed domain; a custom domain is out of scope for V1. Check that receiving is included in the plan you're on before relying on it.
-2. **API key.** Go to **Resend → API Keys** and create a key. Put it in Vercel as `RESEND_API_KEY` (Production).
-3. **Webhook.** Go to **Resend → Webhooks → Add webhook** and fill it in:
-   - URL: `https://<your-vercel-address>/api/inbound/resend`
-   - Event: `email.received`
+### Switching off the old email intake
 
-   Copy its signing secret into Vercel as `RESEND_WEBHOOK_SECRET`. The route rejects anything unsigned, wrongly signed, or more than five minutes old.
-4. **Address.** Put the receiving address into Vercel as `HOMEGIRL_INBOUND_ADDRESS`, so Sources can show it. Redeploy.
-5. **Gmail forwarding.** In Gmail, go to **Settings → Forwarding and POP/IMAP → Add a forwarding address** and enter the receiving address. Gmail sends a confirmation to that address. Homegirl reads it, and **Settings → Sources → Live intake** shows the confirmation link and code. Confirm it.
-6. **Gmail filter.** It catches pattern purchases by their wording rather than by shop, so new sellers need no setup. Create it with:
-   - **Has the words:** `(pattern OR patterns OR ravelry OR "pdf download" OR "digital download") (order OR receipt OR purchase OR invoice)`
-   - **Doesn't have:** `shipped OR delivered OR "out for delivery" OR tracking`
-   - Action: **Forward it to** the receiving address.
+Homegirl no longer reads receipt emails. The app side is off as soon as this version is deployed. These accounts still hold the other half, so clean them up when convenient:
 
-   Only filtered mail is forwarded; nothing else leaves Gmail. A few ordinary receipts will slip through (a shirt with a "Pattern: Floral" option, say). Homegirl deletes those and only counts them (Sources shows "Ignored").
-7. **Claude Haiku reader (optional, paid).** Receipts from shops whose layout Homegirl doesn't recognize are read by Claude Haiku, which also decides whether an email is a pattern purchase at all. Without it, such receipts wait under Unreadable.
-   - Sign in at [console.anthropic.com](https://console.anthropic.com) (separate from claude.ai) and add a little prepaid credit. You can also set a spend limit there.
-   - Create an API key and add it in Vercel as `ANTHROPIC_API_KEY` (Production), then redeploy. Emails that were waiting are read on the next nightly run.
-   - Homegirl stops calling it once the month's spend reaches `HOMEGIRL_MODEL_MONTHLY_CAP_USD` (default US$1). A receipt costs well under a tenth of a cent. Each email is read at most once, and its reading is kept in `model_readings`.
-   - Whatever Haiku answers is checked against the email: an item, seller or order number that isn't in the email is dropped, never filled in.
-8. **Failure alert (optional).** If the nightly run fails two nights in a row, Homegirl emails the account owner once. Without `HOMEGIRL_ALERT_FROM` set to a sender on a domain you've verified in Resend, Resend only delivers to the email address of your Resend account.
+1. **Gmail → Settings → Filters:** delete the filter that forwards pattern receipts. Then remove the forwarding address under **Forwarding and POP/IMAP**.
+2. **Resend → Webhooks:** delete the `email.received` webhook. Its address now answers "not found".
+3. **Vercel → Environment Variables:** remove `RESEND_WEBHOOK_SECRET`, `HOMEGIRL_INBOUND_ADDRESS`, `ANTHROPIC_API_KEY` and `HOMEGIRL_MODEL_MONTHLY_CAP_USD`. If you made the Anthropic key only for Homegirl, revoke it too.
 
-**When a receipt can't be read,** it is listed under **Unreadable emails** on Sources (sender, subject and date only). Nothing is guessed. To teach Homegirl that layout:
-- Download the email (`.eml`) from Gmail.
-- Sanitize it into a fixture (see "Receipt fixtures" below).
-- Copy its HTML part into the JSON shape the parser tests read (see `fixtures/receipts/shopify/synthetic-default-template.json`). Turning `.eml` into JSON automatically isn't built yet.
-- Add a parser and a test that reads the fixture.
-- Raise `PARSER_VERSION` in `src/lib/intake/parsers/index.ts`.
+Keep `RESEND_API_KEY` (and `HOMEGIRL_ALERT_FROM`, if set) if you want the failure alert: one email when the nightly run fails two nights in a row. Without a sender on a domain you've verified in Resend, it only delivers to your Resend account's address.
 
-The next nightly run then re-reads every unreadable email.
-
-### Email history (Google Takeout)
-
-Brings in patterns bought before live intake was set up.
-
-1. Apply the migration `20261210000000_takeout_upload.sql` with `supabase db push`. It lets you, signed in, add emails to your own private folder.
-2. In Gmail, put your past pattern receipts under one label. The easiest way is to search with the filter's words (step 6), select all results and apply a label such as "Pattern receipts".
-3. At [takeout.google.com](https://takeout.google.com), deselect all, then select **Mail** and choose only that label. Export, then download and unzip the archive. The mailbox is an `.mbox` file.
-4. On **Settings → Sources → Email history**, choose the file and press **Import history**. Your browser reads it and sends only emails that look like pattern purchases. Untick the box to send every email in the file.
-5. The emails show as **Waiting** under Live intake. They're read a batch each night by the same readers as new receipts, including Claude Haiku within its monthly cap. A few hundred emails take a few nights.
-
-Uploading the same file twice changes nothing. An email that was also forwarded stays a single source.
+Patterns, purchases and receipts already imported stay in the library and in the export.
 
 ### Ravelry
 
-The nightly run reads your Ravelry library, so knitting and crochet patterns bought or added there arrive without an email. It only reads; it never changes anything on Ravelry.
+Optional. Brings in the knitting and crochet patterns from your Ravelry library, only when you press the button. It only reads; it never changes anything on Ravelry.
 
 1. Read the Developer Agreement at [ravelry.com/pro/developer](https://www.ravelry.com/pro/developer) (signed in), and create an app there.
 2. Create **Basic Auth – personal account access** credentials. The "read only" kind can't see your library.
 3. In Vercel (Production), add `RAVELRY_API_USERNAME` (the access key), `RAVELRY_API_PASSWORD` (the personal key, not the secret key) and `RAVELRY_USERNAME` (your Ravelry username). Redeploy.
-4. On **Settings → Sources → Ravelry**, press **Sync Ravelry now** for the first full sync, or let the nightly runs work through it. A large library takes a few nights; each run continues where the last one stopped.
+4. On **Settings → Sources → Ravelry**, press **Sync Ravelry now** whenever you want to bring in what's new. If it stops partway, press it again; it continues where it left off.
 
 What arrives: each library item becomes a source. Each knitting or crochet pattern in it gets a library entry, keyed by its Ravelry pattern ID, with the details Ravelry states (description, category, sizes, yarn weight, yardage, gauge, needle and hook sizes) and the pattern page's lead photo as its cover. PDFs are linked to the pattern's Ravelry page, never copied. Ravelry gives no price, so prices stay blank. A pattern Ravelry marks free is filed as free, everything else as a purchase. Your own edits always win.
 

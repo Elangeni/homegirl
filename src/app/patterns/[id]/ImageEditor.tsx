@@ -5,6 +5,7 @@ import type { ImageRole } from "@/lib/library/edit";
 import { Button } from "@/ui/Button";
 import { PatternImage } from "@/ui/PatternImage";
 import { OriginMark, type OriginKind } from "@/ui/OriginMark";
+import { shrinkUpload } from "@/ui/shrinkUpload";
 import { savePatternImage, type EditState } from "./actions";
 import styles from "./detail.module.css";
 
@@ -22,9 +23,10 @@ const LABEL: Record<ImageRole, string> = { cover: "Cover", line_drawing: "Line d
 
 /** A cover or line drawing, replaceable by uploading a file or pasting an image link. */
 export function ImageEditor({ patternId, role, imageId, origin, name, fallbackSrc }: Props) {
-  const [state, action, pending] = useActionState<EditState, FormData>(savePatternImage.bind(null, patternId, role), {
-    status: "idle",
-  });
+  const [state, action, pending] = useActionState<EditState, FormData>(
+    async (prev, formData) => savePatternImage(patternId, role, prev, await shrinkUpload(formData, "file")),
+    { status: "idle" },
+  );
   const [openedAt, setOpenedAt] = useState<EditState | null>(null);
   const editing = openedAt !== null && (state === openedAt || state.status !== "saved");
   const fileId = useId();
@@ -61,7 +63,7 @@ export function ImageEditor({ patternId, role, imageId, origin, name, fallbackSr
           </label>
           <input id={urlId} name="url" type="url" placeholder="https://" className={styles.input} />
           <label htmlFor={fileId} className={styles.smallLabel}>
-            or upload a file (JPEG, PNG, WebP or GIF, up to 4 MB)
+            or upload a file (JPEG, PNG, WebP or GIF)
           </label>
           <input id={fileId} name="file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" className={styles.file} />
           <div className={styles.editActions}>

@@ -15,7 +15,7 @@ import {
 import { garmentArtFor, GENERIC_ART } from "@/lib/library/garment-art";
 import { listLibrary } from "@/lib/library/patterns";
 import { getPreference } from "@/lib/preferences";
-import { Button } from "@/ui/Button";
+import { Button, ButtonLink } from "@/ui/Button";
 import { Notice } from "@/ui/Notice";
 import { PageContent } from "@/ui/PageContent";
 import { PatternImage, type ImageCandidate } from "@/ui/PatternImage";
@@ -117,7 +117,14 @@ async function Library({ searchParams }: { searchParams: PageProps<"/patterns">[
   const state = parseBrowse(params, saved ?? {});
 
   if (!all.length) {
-    return <Notice title="No patterns yet">Import the seed catalog from Sources to fill the library.</Notice>;
+    return (
+      <>
+        <Notice title="No patterns yet">Add the first one whenever you buy a pattern you love.</Notice>
+        <ButtonLink href="/patterns/new" className={styles.add}>
+          Add pattern
+        </ButtonLink>
+      </>
+    );
   }
   const result = browse(all, state);
   const active = activeFilters(state);
@@ -128,27 +135,32 @@ async function Library({ searchParams }: { searchParams: PageProps<"/patterns">[
     <>
       <PrefSaver current={{ view: state.view, image: state.image, sort: state.sort }} saved={saved ?? {}} />
       <div className={styles.toolbar}>
-        <form className={styles.search} role="search" action="/patterns">
-          <label htmlFor="library-search" className="visually-hidden">
-            Search patterns
-          </label>
-          <input
-            id="library-search"
-            className={styles.searchInput}
-            name="q"
-            type="search"
-            defaultValue={state.q}
-            placeholder="Search name, designer, number or category"
-          />
-          {/* Keep the other filters when searching. */}
-          {(["craft", "category", "designer", "format", "audience", "missing"] as const).map((k) =>
-            state[k] ? <input key={k} type="hidden" name={k} value={state[k]!} /> : null,
-          )}
-          {state.favorites ? <input type="hidden" name="favorites" value="1" /> : null}
-          <Button type="submit" variant="quiet">
-            Search
-          </Button>
-        </form>
+        <div className={styles.topRow}>
+          <form className={styles.search} role="search" action="/patterns">
+            <label htmlFor="library-search" className="visually-hidden">
+              Search patterns
+            </label>
+            <input
+              id="library-search"
+              className={styles.searchInput}
+              name="q"
+              type="search"
+              defaultValue={state.q}
+              placeholder="Search name, designer, number or category"
+            />
+            {/* Keep the other filters when searching. */}
+            {(["craft", "category", "designer", "format", "audience", "missing"] as const).map((k) =>
+              state[k] ? <input key={k} type="hidden" name={k} value={state[k]!} /> : null,
+            )}
+            {state.favorites ? <input type="hidden" name="favorites" value="1" /> : null}
+            <Button type="submit" variant="quiet">
+              Search
+            </Button>
+          </form>
+          <ButtonLink href="/patterns/new" className={styles.add}>
+            Add pattern
+          </ButtonLink>
+        </div>
 
         {showCraft ? (
           <nav className={styles.tabs} aria-label="Craft">

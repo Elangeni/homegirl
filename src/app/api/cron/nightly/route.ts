@@ -2,7 +2,8 @@ import { hasCronSecret } from "@/lib/cron";
 import { runNightly } from "@/lib/intake/nightly";
 import { createSupabaseJobClient, soleOwnerId } from "@/lib/supabase/admin";
 
-// The nightly run (vercel.json): intake, then enrichment. Returns counts only.
+// The nightly run (vercel.json): covers and details for patterns already in the library.
+// It never adds patterns. Returns counts only.
 export const maxDuration = 300;
 
 export async function GET(request: Request) {

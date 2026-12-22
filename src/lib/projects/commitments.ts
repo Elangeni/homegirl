@@ -6,7 +6,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Result } from "./data";
 import type { ProjectCraft, ProjectStatus } from "./model";
-import { DEFAULT_BONUS_XP, parseXp, windowSummary, windowTitle, type LedgerEntry, type WindowSummary, type XpKind } from "./xp";
+import { DEFAULT_BONUS_XP, parseXp, windowSummary, type LedgerEntry, type WindowSummary, type XpKind } from "./xp";
 
 export type Commitment = {
   id: string;
@@ -18,8 +18,6 @@ export type Commitment = {
 export type CommitmentWindow = {
   id: string;
   name: string | null;
-  /** The name, or "Window 3" from its place among all windows. */
-  title: string;
   bonusXp: number;
   createdAt: string;
   completedAt: string | null;
@@ -48,6 +46,7 @@ type WindowRow = {
     id: string;
     xp: number;
     award_id: string | null;
+    position: number;
     added_at: string;
     projects: { id: string; name: string; craft: ProjectCraft; status: ProjectStatus; archived_at: string | null } | null;
   }[];
@@ -57,14 +56,14 @@ type WindowRow = {
 export async function listWindows(supabase: SupabaseClient): Promise<CommitmentWindow[]> {
   const { data, error } = await supabase
     .from("commitment_windows")
-    .select("id, name, bonus_xp, created_at, completed_at, commitments(id, xp, award_id, added_at, projects(id, name, craft, status, archived_at))")
+    .select("id, name, bonus_xp, created_at, completed_at, commitments(id, xp, award_id, position, added_at, projects(id, name, craft, status, archived_at))")
     .order("created_at", { ascending: true });
   fail("read commitment windows", error);
   const rows = (data ?? []) as unknown as WindowRow[];
   return rows
-    .map((w, index) => {
+    .map((w) => {
       const commitments = [...w.commitments]
-        .sort((a, b) => a.added_at.localeCompare(b.added_at))
+        .sort((a, b) => a.position - b.position || a.added_at.localeCompare(b.added_at))
         .filter((c) => c.projects)
         .map((c) => ({
           id: c.id,
@@ -81,7 +80,6 @@ export async function listWindows(supabase: SupabaseClient): Promise<CommitmentW
       return {
         id: w.id,
         name: w.name,
-        title: windowTitle(w.name, index + 1),
         bonusXp: w.bonus_xp,
         createdAt: w.created_at,
         completedAt: w.completed_at,
@@ -131,7 +129,7 @@ export async function createWindow(
   if (!name.ok) return name;
   const bonus = parseXp(input.bonus ?? DEFAULT_BONUS_XP, { allowZero: true });
   if (bonus === null) return { ok: false, error: "The window bonus is a whole number from 0 to 100,000." };
-  if (!input.items.length) return { ok: false, error: "Choose at least one project to commit to." };
+  if (!input.items.length) return { ok: false, error: "Choose at least one project for this window." };
 
   const existing = await supabase.from("commitment_windows").select("id").eq("id", id).maybeSingle();
   fail("read the window", existing.error);
@@ -151,7 +149,10 @@ export async function createWindow(
   return { ok: true, value: id };
 }
 
-/** Adds projects to an open window. Finished projects count only when includeFinished. */
+/**
+ * Adds projects to an open window. Finished projects count only while starting a window,
+ * and only when includeFinished; the database refuses them in a window in progress.
+ */
 export async function addToWindow(
   supabase: SupabaseClient,
   windowId: string,
@@ -170,13 +171,35 @@ export async function addToWindow(
   return { ok: true };
 }
 
-export async function removeCommitment(supabase: SupabaseClient, commitmentId: string): Promise<Result> {
-  if (!UUID.test(commitmentId)) return { ok: false, error: "That commitment doesn't exist." };
-  const { error } = await supabase.rpc("remove_commitment", { p_commitment: commitmentId });
+/** Runs one of the window functions, turning the database's rules into plain messages. */
+async function windowRpc(supabase: SupabaseClient, what: string, name: string, args: Record<string, unknown>): Promise<Result> {
+  if (Object.values(args).flat().some((id) => typeof id !== "string" || !UUID.test(id))) {
+    return { ok: false, error: "Reload the page and try again." };
+  }
+  const { error } = await supabase.rpc(name, args);
   const nice = friendly(error);
   if (nice) return nice;
-  fail("remove the project", error);
+  fail(what, error);
   return { ok: true };
+}
+
+/** Moves an unfinished project back to the backlog. The project itself is untouched. */
+export function removeCommitment(supabase: SupabaseClient, commitmentId: string): Promise<Result> {
+  return windowRpc(supabase, "move the project", "remove_commitment", { p_commitment: commitmentId });
+}
+
+/** Replaces an unfinished project with one from the backlog, in the same place. */
+export function swapCommitment(supabase: SupabaseClient, commitmentId: string, projectId: string): Promise<Result> {
+  return windowRpc(supabase, "swap the projects", "swap_commitment", { p_commitment: commitmentId, p_project: projectId });
+}
+
+export function reorderWindow(supabase: SupabaseClient, windowId: string, commitmentIds: string[]): Promise<Result> {
+  return windowRpc(supabase, "save the order", "reorder_commitments", { p_window: windowId, p_order: commitmentIds });
+}
+
+/** Wraps up a window whose projects are all finished, collecting its bonus. */
+export function finishWindow(supabase: SupabaseClient, windowId: string): Promise<Result> {
+  return windowRpc(supabase, "finish the window", "finish_window", { p_window: windowId });
 }
 
 export async function setCommitmentXp(supabase: SupabaseClient, commitmentId: string, value: unknown): Promise<Result> {
@@ -189,21 +212,25 @@ export async function setCommitmentXp(supabase: SupabaseClient, commitmentId: st
   return data?.length ? { ok: true } : { ok: false, error: "That commitment doesn't exist." };
 }
 
-export async function updateWindow(supabase: SupabaseClient, windowId: string, input: { name: unknown; bonus: unknown }): Promise<Result> {
-  const name = cleanName(input.name);
-  if (!name.ok) return name;
-  const bonus = parseXp(input.bonus, { allowZero: true });
-  if (bonus === null) return { ok: false, error: "The window bonus is a whole number from 0 to 100,000." };
-  const { data: current, error: readError } = await supabase.from("commitment_windows").select("bonus_xp, completed_at").eq("id", windowId).maybeSingle();
-  fail("read the window", readError);
-  if (!current) return { ok: false, error: "That window doesn't exist." };
-  // A complete window's bonus is earned; only its name can change.
-  const patch = current.completed_at ? { name: name.value } : { name: name.value, bonus_xp: bonus };
-  const { error } = await supabase.from("commitment_windows").update(patch).eq("id", windowId);
+/** Renames a window (blank clears the name) or changes its bonus; only what's given changes. */
+export async function updateWindow(supabase: SupabaseClient, windowId: string, input: { name?: unknown; bonus?: unknown }): Promise<Result> {
+  const patch: { name?: string | null; bonus_xp?: number } = {};
+  if (input.name !== undefined) {
+    const name = cleanName(input.name);
+    if (!name.ok) return name;
+    patch.name = name.value;
+  }
+  if (input.bonus !== undefined) {
+    const bonus = parseXp(input.bonus, { allowZero: true });
+    if (bonus === null) return { ok: false, error: "The window bonus is a whole number from 0 to 100,000." };
+    patch.bonus_xp = bonus;
+  }
+  // A finished window's bonus is earned; the database refuses to change it.
+  const { data, error } = await supabase.from("commitment_windows").update(patch).eq("id", windowId).select("id");
   const nice = friendly(error);
   if (nice) return nice;
   fail("save the window", error);
-  return { ok: true };
+  return data?.length ? { ok: true } : { ok: false, error: "That window doesn't exist." };
 }
 
 /** Deletes a window that never earned XP. One with XP history stays, for the ledger. */

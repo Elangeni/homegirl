@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { affordability, cleanUrl, DEFAULT_TIERS, filterShelf, momentFor, parseXp, windowSummary, windowTitle, type LedgerEntry } from "./xp";
+import { affordability, cleanUrl, DEFAULT_TIERS, filterShelf, momentFor, moveItem, parseXp, windowProgress, windowSummary, type LedgerEntry } from "./xp";
 
 describe("window summary", () => {
   const commitments = [
@@ -31,10 +31,16 @@ describe("window summary", () => {
 });
 
 describe("inputs", () => {
-  it("names unnamed windows by their place", () => {
-    expect(windowTitle(null, 3)).toBe("Window 3");
-    expect(windowTitle("  ", 1)).toBe("Window 1");
-    expect(windowTitle("Winter makes", 2)).toBe("Winter makes");
+  it("says how far a window has come, without a numbered name", () => {
+    expect(windowProgress(3, 9)).toBe("3 of 9 projects completed");
+    expect(windowProgress(0, 1)).toBe("0 of 1 project completed");
+    expect(windowProgress(0, 0)).toBe("No projects yet");
+  });
+
+  it("moves a project up or down, staying inside the list", () => {
+    expect(moveItem(["a", "b", "c"], 2, -1)).toEqual(["a", "c", "b"]);
+    expect(moveItem(["a", "b", "c"], 0, 1)).toEqual(["b", "a", "c"]);
+    expect(moveItem(["a", "b"], 0, -1)).toEqual(["a", "b"]);
   });
 
   it("reads whole-number XP within bounds", () => {
@@ -76,7 +82,7 @@ describe("celebrations", () => {
   const windows = [
     {
       id: "w1",
-      title: "Winter",
+      name: "Winter",
       summary: windowSummary(
         [
           { xp: 20, fulfilled: true },
@@ -108,6 +114,12 @@ describe("celebrations", () => {
       earned: 70,
       balance: 70,
     });
+  });
+
+  it("leaves the name out for an unnamed window", () => {
+    const unnamed = [{ ...windows[0], name: null }];
+    expect(momentFor([entry("project", 20, "Jacket")], unnamed, 20)).toMatchObject({ windowName: null, fulfilled: 1, total: 2 });
+    expect(momentFor([entry("window", 50, "Commitment window complete")], unnamed, 70)).toMatchObject({ windowName: null });
   });
 
   it("celebrates nothing for reversals or spending", () => {
