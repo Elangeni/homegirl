@@ -27,7 +27,12 @@
 
   /* Families (set by next/font in the root layout) */
   --font-display: var(--font-space-grotesk), "Space Grotesk", system-ui, sans-serif;
+  --font-brand: var(--font-display); /* the wordmark, the same in every app */
   --font-text: var(--font-inter), "Inter", system-ui, sans-serif;
+
+  /* Primary button, so an app can carry its own accent */
+  --button-fill: linear-gradient(180deg, rgb(255 189 189 / 0.95), rgb(255 164 164 / 0.92));
+  --button-ink: var(--charcoal);
 
   /* Type scale: size / line-height / tracking */
   --type-hero-size: 88px;     --type-hero-line: 84px;    --type-hero-track: -0.07em;
@@ -85,4 +90,39 @@
     --system-bar-height: 56px;
     --page-pad-y: 20px;
   }
+}
+
+/*
+ * The Bookshelf: Homegirl's vanilla and charcoal with a mulberry accent, a warm parchment
+ * page and a bookish serif. Only tokens change; every shared component picks them up.
+ */
+[data-app="bookshelf"] {
+  --mulberry: #7a3045;
+  --parchment: #f8f0dd;
+  --shelf-wood: #c9a27e;
+  --shelf-wood-dark: #a67c58;
+
+  /* Cloth bindings for books with no cover; vanilla lettering is at least 5:1 on each. */
+  --cloth-1: #7a3045;
+  --cloth-2: #35524a;
+  --cloth-3: #33465f;
+  --cloth-4: #74501f;
+  --cloth-5: #5b3f5e;
+  --cloth-6: #3d3735;
+
+  --paper: var(--parchment);
+  --accent: var(--mulberry);
+  --accent-soft: #f3d9d3;
+  --action: var(--mulberry);
+  --rule: #ddcfb4;
+  --inset: #f0e4ca;
+  --button-fill: var(--mulberry);
+  --button-ink: var(--vanilla);
+
+  --font-display: var(--font-young-serif), "Young Serif", Georgia, serif;
+  --type-display-size: 52px;  --type-display-line: 58px;  --type-display-track: -0.015em;
+  --type-mobile-size: 34px;   --type-mobile-line: 40px;   --type-mobile-track: -0.01em;
+  --type-section-size: 26px;  --type-section-line: 32px;  --type-section-track: -0.01em;
+  --type-title-track: -0.005em;
+  --type-tile-track: 0;
 }

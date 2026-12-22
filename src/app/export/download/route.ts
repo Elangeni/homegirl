@@ -13,7 +13,7 @@ function attachment(name: string, type: string) {
 
 /**
  * Downloads everything the owner has: ?what=json (one file, every table), csv (a zip
- * with one CSV per table) or images (a zip of stored pattern images and project photos).
+ * with one CSV per table) or images (a zip of every stored image).
  * Signed-in owner only; row-level security limits every read to the owner's rows.
  */
 export async function GET(request: Request) {
@@ -42,11 +42,9 @@ export async function GET(request: Request) {
   }
 
   if (what === "images") {
-    const [assets, projects] = await Promise.all([
-      readTable(supabase, EXPORT_TABLES.find((t) => t.name === "assets")!),
-      readTable(supabase, EXPORT_TABLES.find((t) => t.name === "projects")!),
-    ]);
-    const paths = imagePaths({ assets, projects });
+    const read = (name: string) => readTable(supabase, EXPORT_TABLES.find((t) => t.name === name)!);
+    const [assets, projects, rewards, books, series] = await Promise.all(["assets", "projects", "rewards", "books", "series"].map(read));
+    const paths = imagePaths({ assets, projects, rewards, books, series });
     const zip = new ZipWriter(now);
     // Stream one image at a time so the whole archive never sits in memory.
     const stream = new ReadableStream<Uint8Array>({
@@ -54,7 +52,7 @@ export async function GET(request: Request) {
         const missing: string[] = [];
         try {
           for (const p of paths) {
-            const { data, error } = await supabase.storage.from(BUCKET).download(p.path);
+            const { data, error } = await supabase.storage.from(p.bucket ?? BUCKET).download(p.path);
             if (error || !data) {
               missing.push(p.name);
               continue;

@@ -12,6 +12,7 @@
 .inner {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   min-height: var(--system-bar-height);
   padding: 0 var(--page-pad-x);
 }
@@ -32,7 +33,7 @@
 }
 
 .brand {
-  font-family: var(--font-display);
+  font-family: var(--font-brand);
   font-weight: 700;
   font-size: var(--type-brand-size);
   line-height: var(--type-brand-line);

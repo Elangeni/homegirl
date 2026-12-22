@@ -1,0 +1,135 @@
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px 32px;
+}
+
+.title {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: var(--type-display-size);
+  line-height: var(--type-display-line);
+  letter-spacing: var(--type-display-track);
+  overflow-wrap: anywhere;
+}
+
+.lede {
+  max-width: 60ch;
+  margin-top: 10px;
+  font-size: 17px;
+  line-height: 26px;
+  color: var(--muted);
+}
+
+.lede a {
+  color: var(--action);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.action {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+  scroll-margin-top: calc(var(--system-bar-height) + 16px);
+}
+
+.sectionHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.sectionTitle {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: var(--type-section-size);
+  line-height: var(--type-section-line);
+  letter-spacing: var(--type-section-track);
+}
+
+.sectionLink {
+  padding: 10px 0;
+  font-weight: 600;
+  font-size: var(--type-label-size);
+  color: var(--action);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 540px;
+  padding: 8px 0;
+}
+
+.emptyArt {
+  width: 160px;
+  fill: none;
+  stroke: var(--shelf-wood-dark);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.emptyTitle {
+  font-family: var(--font-display);
+  font-size: 21px;
+  line-height: 28px;
+}
+
+.emptyText {
+  color: var(--muted);
+}
+
+.emptyAction {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.loading {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 26px;
+}
+
+.ghost {
+  aspect-ratio: 2 / 3;
+  border-radius: 3px 6px 6px 3px;
+  background: var(--inset);
+  animation: breathe 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes breathe {
+  to {
+    opacity: 0.45;
+  }
+}
+
+@media (max-width: 720px) {
+  .title {
+    font-size: var(--type-mobile-size);
+    line-height: var(--type-mobile-line);
+    letter-spacing: var(--type-mobile-track);
+  }
+
+  .lede {
+    font-size: 16px;
+  }
+}

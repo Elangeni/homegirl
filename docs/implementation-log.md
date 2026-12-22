@@ -2,6 +2,23 @@
 
 A running record of what landed, the decisions behind it, and what's blocked. Newest first.
 
+## December 2026, The Bookshelf (branch `bookshelf`)
+
+A reading app at `/bookshelf`, and an app switcher in the header of every page. Its plan, decisions and definitions are in [bookshelf.md](bookshelf.md).
+
+| Area | What it does | How it was checked |
+| --- | --- | --- |
+| App switcher | "Apps" in the header lists every Homegirl app, grouped. It and the home screen read one list. | In the browser: opens, closes with Escape, focus returns. The craft apps look the same as before. |
+| Library and readings | Covers or table, 12 filters, bulk tagging, duplicate finding, lookup or manual entry. Rereads and put-down books keep their own history. | Unit and database tests; reread, finish and put-down used in the browser. |
+| To read, series, borrowing, subscriptions, clubs | Reorder and random pick; next installment; loans and holds; cost per finished book; selections, meetings and notes. | Unit and database tests; each page seen in the browser. |
+| Import and export | CSV and XLSX with mapping, preview and a safe retry; reading log, full JSON, CSV tables and covers out. | Tests, and a deliberately messy CSV imported twice in the browser. The owner's own tracker hasn't been tried. |
+| Insights and fingerprint | Defined statistics with sample sizes; bars open to their books; patterns with the books behind them; optional Claude summary. | Unit and database tests. Claude was tested with a stand-in, not a real key. |
+| Judge a book by its cover | Covers only, from the shelf or Open Library; details and reasons after turning one over. | Tests; used in the browser, including adding a book. |
+
+Found and fixed while checking: two pages failed because the server read lists from a client file; books with no cover broke the shelf layout; one bad date could flip a whole column to day-first; "Le Guin, Ursula K." imported as two people.
+
+**Migration** `20261222100000_bookshelf.sql`: 26 new tables and a private `book-covers` bucket. Changes nothing that exists. Apply it before deploying.
+
 ## December 2026, patterns added by hand and flexible windows (branch `manual-patterns-flexible-windows`)
 
 At the owner's request: patterns are added on purpose rather than imported, and a project window can change when plans do.

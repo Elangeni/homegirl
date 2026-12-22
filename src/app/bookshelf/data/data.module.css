@@ -1,0 +1,205 @@
+.upload,
+.wizard,
+.fill {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 18px;
+  min-width: 0;
+}
+
+.upload > p,
+.fill > p {
+  max-width: 68ch;
+}
+
+.wizard > * {
+  max-width: 100%;
+}
+
+.file {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(100%, 520px);
+  padding: 22px;
+  border: 1.5px dashed var(--shelf-wood);
+  border-radius: var(--radius-m);
+  background: var(--glass-fill-strong);
+}
+
+.file span {
+  font-weight: 600;
+  font-size: var(--type-label-size);
+}
+
+.settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 18px;
+  width: 100%;
+  max-width: 860px;
+}
+
+.step {
+  margin-top: 14px;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 20px;
+  line-height: 26px;
+}
+
+.quiet {
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--muted);
+}
+
+.scroll {
+  width: 100%;
+  max-height: 560px;
+  overflow: auto;
+  border-block: 1px solid var(--rule);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.table th,
+.table td {
+  padding: 10px 16px 10px 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--rule);
+}
+
+.table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--paper);
+  font-size: var(--type-small-size);
+  color: var(--muted);
+}
+
+.table small {
+  display: block;
+  max-width: 52ch;
+  font-size: var(--type-small-size);
+  color: var(--muted);
+}
+
+.table tr[data-action="skip"] {
+  color: var(--muted);
+}
+
+.table tr[data-action="error"] td:last-child {
+  color: var(--action);
+}
+
+.table select {
+  min-height: var(--target-min);
+  max-width: 260px;
+  padding: 0 10px;
+  border: 1px solid rgb(41 37 36 / 0.3);
+  border-radius: var(--radius-s);
+  background: var(--glass-fill-strong);
+}
+
+.sample {
+  min-width: 160px;
+  max-width: 320px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tabs button {
+  min-height: var(--target-min);
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: none;
+  font-weight: 600;
+  font-size: var(--type-small-size);
+  cursor: pointer;
+}
+
+.tabs button[aria-pressed="true"] {
+  background: var(--accent-soft);
+}
+
+.tabs button:hover {
+  border-color: var(--rule);
+}
+
+.tabs span {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.progress {
+  width: min(100%, 420px);
+  height: 10px;
+  accent-color: var(--accent);
+}
+
+.summary {
+  font-family: var(--font-display);
+  font-size: 22px;
+  line-height: 30px;
+}
+
+.link,
+.plain a,
+.exports a {
+  font-weight: 600;
+  color: var(--action);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.fold summary {
+  min-height: var(--target-min);
+  padding: 10px 0;
+  font-weight: 600;
+  color: var(--action);
+  cursor: pointer;
+}
+
+.plain {
+  margin: 10px 0 0;
+  padding-left: 20px;
+  line-height: 28px;
+}
+
+.exports {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 22px 44px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.exports a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+}
+
+.exports span {
+  display: block;
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--muted);
+}

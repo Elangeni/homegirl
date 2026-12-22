@@ -1,0 +1,86 @@
+.nav {
+  position: relative;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px calc(var(--page-pad-x) - 14px);
+  border-bottom: 1px solid var(--rule);
+}
+
+.list {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  list-style: none;
+}
+
+.list::-webkit-scrollbar {
+  display: none;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--target-min);
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  font-weight: 600;
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+  color: var(--muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.link:hover {
+  color: var(--ink);
+  background: var(--inset);
+}
+
+.link[aria-current],
+.here {
+  color: var(--ink);
+  background: var(--accent-soft);
+}
+
+.more {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.moreLink {
+  display: flex;
+  align-items: center;
+  min-height: var(--target-min);
+  padding: 0 12px;
+  border-radius: var(--radius-s);
+  font-weight: 600;
+}
+
+.moreLink:hover,
+.moreLink[aria-current] {
+  background: var(--inset);
+}
+
+@media (max-width: 720px) {
+  .nav {
+    padding-inline: 6px;
+  }
+
+  .link {
+    padding-inline: 11px;
+  }
+
+  /* Fades where there's more to scroll to. */
+  .list {
+    mask-image: linear-gradient(to right, black calc(100% - 22px), transparent);
+  }
+}

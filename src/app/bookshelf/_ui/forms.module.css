@@ -1,0 +1,116 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.about {
+  margin-top: -4px;
+  color: var(--muted);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 20px 14px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.more summary {
+  min-height: var(--target-min);
+  padding: 10px 0;
+  font-weight: 600;
+  font-size: var(--type-label-size);
+  color: var(--action);
+  cursor: pointer;
+}
+
+.more[open] summary {
+  margin-bottom: 8px;
+}
+
+.textButton {
+  min-height: var(--target-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  font-size: var(--type-label-size);
+  color: var(--action);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: var(--radius-m);
+  background: var(--accent-soft);
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--target-min);
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  font-weight: 600;
+  font-size: var(--type-label-size);
+  text-align: left;
+  cursor: pointer;
+}
+
+.menuItem:hover {
+  background: var(--inset);
+}
+
+.menuItem:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.statusButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid rgb(41 37 36 / 0.3);
+  border-radius: var(--radius-pill);
+  background: var(--glass-fill-strong);
+  font-weight: 600;
+  font-size: var(--type-small-size);
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.statusButton:hover {
+  background: var(--inset);
+}
+
+@media (pointer: coarse) {
+  .statusButton {
+    min-height: var(--target-min);
+  }
+}

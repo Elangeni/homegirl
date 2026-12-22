@@ -1,0 +1,110 @@
+.shelf {
+  --gap: 28px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+  gap: 30px var(--gap);
+  margin: 0;
+  padding: 0 4px;
+  list-style: none;
+}
+
+.large {
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The ledge: each book carries its own stretch, wide enough to meet its neighbor's. */
+.stand {
+  position: relative;
+  display: block;
+  padding-bottom: 9px;
+}
+
+.stand::after {
+  content: "";
+  position: absolute;
+  right: calc(var(--gap) / -2);
+  bottom: 0;
+  left: calc(var(--gap) / -2);
+  height: 9px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--shelf-wood) 60%, var(--vanilla)), var(--shelf-wood) 35%, var(--shelf-wood-dark));
+  box-shadow: 0 5px 9px -4px rgb(41 37 36 / 0.35);
+}
+
+.stand > * {
+  transform-origin: bottom center;
+  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.item:hover .stand > * {
+  transform: translateY(-5px);
+}
+
+.caption {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding-top: 14px;
+  min-width: 0;
+}
+
+.title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-family: var(--font-display);
+  font-size: 15px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.title:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.large .title {
+  font-size: 18px;
+  line-height: 23px;
+}
+
+.author {
+  font-size: var(--type-small-size);
+  line-height: var(--type-small-line);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.caption :global(button) {
+  margin-top: 6px;
+}
+
+@media (max-width: 560px) {
+  .shelf {
+    --gap: 16px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 24px;
+  }
+
+  .large {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .title {
+    font-size: 14px;
+    line-height: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item:hover .stand > * {
+    transform: none;
+  }
+}

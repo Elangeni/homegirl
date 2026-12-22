@@ -75,6 +75,8 @@ This is additive: it creates the enrichment run log, browsing preferences, Proje
 
 `20261222000000_flexible_windows.sql` must be applied **before** deploying the code that uses it: Project Studio reads its new column. The version of the app already running keeps working with it.
 
+`20261222100000_bookshelf.sql` must also be applied **before** deploying The Bookshelf. It only adds tables, functions and a private `book-covers` bucket.
+
 ## 5. First image backfill
 
 The library's images come from enrichment, which looks patterns up on the designers' own sites. It is polite (one request at a time per site, honest user agent, robots.txt respected) and resumable: a pattern that's been looked up isn't fetched again until its retry time.
@@ -106,7 +108,7 @@ Homegirl no longer reads receipt emails. The app side is off as soon as this ver
 
 1. **Gmail → Settings → Filters:** delete the filter that forwards pattern receipts. Then remove the forwarding address under **Forwarding and POP/IMAP**.
 2. **Resend → Webhooks:** delete the `email.received` webhook. Its address now answers "not found".
-3. **Vercel → Environment Variables:** remove `RESEND_WEBHOOK_SECRET`, `HOMEGIRL_INBOUND_ADDRESS`, `ANTHROPIC_API_KEY` and `HOMEGIRL_MODEL_MONTHLY_CAP_USD`. If you made the Anthropic key only for Homegirl, revoke it too.
+3. **Vercel → Environment Variables:** remove `RESEND_WEBHOOK_SECRET`, `HOMEGIRL_INBOUND_ADDRESS` and `HOMEGIRL_MODEL_MONTHLY_CAP_USD`. Keep `ANTHROPIC_API_KEY` only if you want Claude in The Bookshelf (§8); otherwise remove and revoke it.
 
 Keep `RESEND_API_KEY` (and `HOMEGIRL_ALERT_FROM`, if set) if you want the failure alert: one email when the nightly run fails two nights in a row. Without a sender on a domain you've verified in Resend, it only delivers to your Resend account's address.
 
@@ -123,7 +125,23 @@ Optional. Brings in the knitting and crochet patterns from your Ravelry library,
 
 What arrives: each library item becomes a source. Each knitting or crochet pattern in it gets a library entry, keyed by its Ravelry pattern ID, with the details Ravelry states (description, category, sizes, yarn weight, yardage, gauge, needle and hook sizes) and the pattern page's lead photo as its cover. PDFs are linked to the pattern's Ravelry page, never copied. Ravelry gives no price, so prices stay blank. A pattern Ravelry marks free is filed as free, everything else as a purchase. Your own edits always win.
 
-## 8. Devices
+## 8. The Bookshelf
+
+Works as soon as its migration is applied. Two optional extras, set in Vercel (Production), then redeploy:
+
+- `GOOGLE_BOOKS_API_KEY`: a second source for book lookups. Create it in the Google Cloud console with the Books API enabled, and restrict it to that API. Free.
+- `ANTHROPIC_API_KEY`: turns on **A closer reading, by Claude** on Insights → Reading fingerprint. It runs only when you press the button, keeps the answer, and stops at `BOOKSHELF_AI_MONTHLY_CAP_USD` a month (2 by default). It sends your ratings, tags and reviews to Anthropic. The model it uses needs an Anthropic account with standard 30-day data retention.
+
+### Moving your Google Sheets tracker in
+
+1. In Google Sheets: **File → Download → Microsoft Excel** (or CSV for one sheet).
+2. In The Bookshelf: **More → Import & export**, choose the file, and pick the sheet if there are several.
+3. Check what each column is, the rating scale, the date order, and what any unfamiliar status words mean.
+4. Look over the preview. Nothing is saved until you press **Import**. Rows that need attention say why.
+5. Read the summary. Fix anything it couldn't place and import the file again: rows already in are skipped.
+6. Optionally press **Look them up** to fill in covers and other blanks. It never changes your own words, ratings or edits.
+
+## 9. Devices
 
 - **Laptop and phone:** open the Vercel address and sign in once.
 - **Raspberry Pi:** see [pi-kiosk.md](pi-kiosk.md).
