@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { readShelf, readVocabulary } from "@/lib/bookshelf/server";
 import { PageContent } from "@/ui/PageContent";
+import { Fresh } from "../_ui/Fresh";
 import { Loading, ShelfHeader } from "../_ui/Page";
 import { AddBook } from "./AddBook";
 
@@ -19,7 +20,9 @@ export default function AddPage({ searchParams }: PageProps<"/bookshelf/add">) {
     <PageContent>
       <ShelfHeader title="Add a book" lede="A title and an author are plenty. Everything else can wait." />
       <Suspense fallback={<Loading />}>
-        <Adding searchParams={searchParams} />
+        <Fresh>
+          <Adding searchParams={searchParams} />
+        </Fresh>
       </Suspense>
     </PageContent>
   );

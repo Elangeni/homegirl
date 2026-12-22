@@ -19,7 +19,7 @@ const EXPORTS = [
 async function Missing() {
   const books = await readShelf();
   const thin = books.filter((b) => !b.cover || !b.pageCount || !b.genres.length || !b.published).map((b) => ({ id: b.id, title: b.title }));
-  return <FillDetails books={thin} />;
+  return <FillDetails books={thin} coverless={books.filter((b) => !b.cover).map((b) => ({ id: b.id, title: b.title }))} />;
 }
 
 export default function DataPage() {

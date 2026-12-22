@@ -61,6 +61,8 @@ node --env-file=.env.local scripts/bookshelf-demo.ts
 
 The second needs local Supabase. The third fills a separate made-up reader on localhost and refuses to run anywhere else.
 
+Next.js keeps visited pages mounted but hidden. So a form that gets saved and left goes inside `Fresh` (`_ui/Fresh.tsx`), or it comes back holding the last record, and ids in a form come from `useId`, never a fixed name.
+
 A plain list that both server and client code need goes in `model.ts`: a server page can't read a value exported from a `"use client"` file.
 
 ## Known limits

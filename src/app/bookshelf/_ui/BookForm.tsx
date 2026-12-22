@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { INSTALLMENT_KINDS, findDuplicates, type InstallmentKind, type Matchable, type ReadingStatus } from "@/lib/bookshelf/model";
 import type { Vocabulary } from "@/lib/bookshelf/server";
 import type { BookDraft } from "@/lib/bookshelf/write";
@@ -15,6 +15,7 @@ import styles from "./BookForm.module.css";
 import { Cover } from "./Cover";
 import { FormError, PartialDate, Radios, Select, Tags, TextArea, num } from "./fields";
 import forms from "./forms.module.css";
+import { useSaved } from "./Fresh";
 import { StarInput } from "./Stars";
 import { useAct } from "./useAct";
 
@@ -42,6 +43,7 @@ type BookFormProps = {
 
 export function BookForm({ vocabulary, shelf, start, editing, coverFrom = null, place: firstPlace = "want", onBack }: BookFormProps) {
   const router = useRouter();
+  const markSaved = useSaved();
   const { busy, error, run, setError } = useAct();
   const [id] = useState(() => editing?.id ?? crypto.randomUUID());
   const [readingId] = useState(() => crypto.randomUUID());
@@ -67,6 +69,8 @@ export function BookForm({ vocabulary, shelf, start, editing, coverFrom = null, 
   const [endedOn, setEndedOn] = useState<string | null>(null);
   const [review, setReview] = useState("");
   const file = useRef<HTMLInputElement>(null);
+  // Another book's form can still be on the page, hidden, so ids can't be fixed names.
+  const uid = useId();
   const [preview, setPreview] = useState<string | null>(null);
   const [coverGone, setCoverGone] = useState(false);
 
@@ -123,7 +127,10 @@ export function BookForm({ vocabulary, shelf, start, editing, coverFrom = null, 
         // The book is safe even when its picture isn't; say so instead of starting over.
         return image && !image.ok ? { ok: false as const, error: `The book is saved, but its cover isn’t: ${image.error}` } : result;
       },
-      (saved) => router.push(`/bookshelf/books/${saved}`),
+      (saved) => {
+        markSaved();
+        router.push(`/bookshelf/books/${saved}`);
+      },
     );
 
   return (
@@ -141,7 +148,7 @@ export function BookForm({ vocabulary, shelf, start, editing, coverFrom = null, 
         </div>
         <input
           ref={file}
-          id="cover-file"
+          id={`${uid}cover`}
           type="file"
           accept="image/jpeg,image/png,image/webp,image/gif"
           className="visually-hidden"
@@ -151,7 +158,7 @@ export function BookForm({ vocabulary, shelf, start, editing, coverFrom = null, 
             setPreview(chosen ? URL.createObjectURL(chosen) : null);
           }}
         />
-        <label htmlFor="cover-file" className={styles.fileButton}>
+        <label htmlFor={`${uid}cover`} className={styles.fileButton}>
           {cover ? "Use a different cover" : "Add a cover"}
         </label>
         {cover ? (
@@ -212,7 +219,7 @@ export function BookForm({ vocabulary, shelf, start, editing, coverFrom = null, 
             const put = (part: Partial<typeof s>) => set("series", v.series.map((x, j) => (j === i ? { ...x, ...part } : x)));
             return (
               <div key={i} className={styles.seriesRow}>
-                <TextField label="Series name" list="series-names" value={s.name} onChange={(e) => put({ name: e.target.value })} />
+                <TextField label="Series name" list={`${uid}series`} value={s.name} onChange={(e) => put({ name: e.target.value })} />
                 <TextField label="Number" inputMode="decimal" value={s.number} onChange={(e) => put({ number: e.target.value })} />
                 <Select label="Kind" options={INSTALLMENT_KINDS} value={s.kind} onChange={(x) => put({ kind: x as InstallmentKind })} />
                 <button type="button" className={forms.textButton} onClick={() => set("series", v.series.filter((_, j) => j !== i))}>
@@ -221,7 +228,7 @@ export function BookForm({ vocabulary, shelf, start, editing, coverFrom = null, 
               </div>
             );
           })}
-          <datalist id="series-names">
+          <datalist id={`${uid}series`}>
             {vocabulary.series.map((s) => (
               <option key={s} value={s} />
             ))}

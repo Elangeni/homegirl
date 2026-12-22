@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { readBook, readShelf, readVocabulary } from "@/lib/bookshelf/server";
 import { PageContent } from "@/ui/PageContent";
 import { BookForm } from "../../../_ui/BookForm";
+import { Fresh } from "../../../_ui/Fresh";
 import { Loading, ShelfHeader } from "../../../_ui/Page";
 
 export const metadata: Metadata = { title: "Edit book" };
@@ -28,7 +29,9 @@ export default function EditBookPage({ params }: PageProps<"/bookshelf/books/[id
     <PageContent>
       <ShelfHeader title="Edit book" lede="What you change here is yours: looking up details later never replaces it." />
       <Suspense fallback={<Loading books={1} />}>
-        <Editing params={params} />
+        <Fresh>
+          <Editing params={params} />
+        </Fresh>
       </Suspense>
     </PageContent>
   );

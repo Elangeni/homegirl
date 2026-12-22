@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import type { Series } from "@/lib/bookshelf/data";
 import type { SeriesCandidate } from "@/lib/bookshelf/providers";
 import { PUBLICATIONS, SERIES_STATUSES } from "@/lib/bookshelf/series";
@@ -42,6 +42,7 @@ function SeriesForm({ series, onClose }: { series?: Series; onClose: () => void 
   });
   const set = (part: Partial<typeof v>) => setV((now) => ({ ...now, ...part }));
   const file = useRef<HTMLInputElement>(null);
+  const coverId = useId();
   const [noCover, setNoCover] = useState(false);
   const { busy, error, run } = useAct();
   const save = () =>
@@ -81,8 +82,8 @@ function SeriesForm({ series, onClose }: { series?: Series; onClose: () => void 
         <Select label="Where you are with it" blank="Work it out from what I’ve read" options={SERIES_STATUSES} value={v.statusChoice} onChange={(x) => set({ statusChoice: x as "on_hold" })} />
         <TextArea label="Description" value={v.description} onChange={(e) => set({ description: e.target.value })} />
         <TextArea label="Your notes" value={v.notes} onChange={(e) => set({ notes: e.target.value })} />
-        <Field label="Cover" hint="optional; otherwise its books are shown" htmlFor="series-cover">
-          <input ref={file} id="series-cover" type="file" accept="image/jpeg,image/png,image/webp,image/gif" />
+        <Field label="Cover" hint="optional; otherwise its books are shown" htmlFor={coverId}>
+          <input ref={file} id={coverId} type="file" accept="image/jpeg,image/png,image/webp,image/gif" />
         </Field>
         {series?.cover ? <Check label="Remove the cover it has now" checked={noCover} onChange={setNoCover} /> : null}
         <FormError>{error}</FormError>
