@@ -22,7 +22,7 @@ const DOWNLOADS = [
   {
     what: "images",
     label: "Images",
-    detail: "A zip of every stored pattern cover, line drawing and project photo. Pattern files aren’t stored, so they aren’t included.",
+    detail: "A zip of every stored pattern cover, line drawing, project photo, reward image and book cover. Pattern files aren’t stored, so they aren’t included.",
   },
 ] as const;
 

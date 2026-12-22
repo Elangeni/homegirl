@@ -1,0 +1,112 @@
+.stars {
+  display: inline-block;
+  vertical-align: -2px;
+}
+
+.track {
+  position: relative;
+  display: block;
+  width: 75px;
+  height: 15px;
+}
+
+.track svg {
+  display: block;
+  width: 75px;
+  height: 15px;
+}
+
+.fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  overflow: hidden;
+}
+
+.empty {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1;
+  opacity: 0.55;
+}
+
+.filled {
+  fill: var(--accent);
+  stroke: var(--accent);
+  stroke-width: 1;
+}
+
+.rating {
+  display: inline-block;
+}
+
+.big .track,
+.big .track svg {
+  width: 220px;
+  height: 44px;
+}
+
+.field {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  padding: 0 0 4px;
+  font-weight: 600;
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+}
+
+.optional,
+.clear {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.inputRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.input {
+  position: relative;
+  width: 220px;
+  height: 44px;
+}
+
+.hits {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+.hit {
+  flex: 1;
+  cursor: pointer;
+}
+
+.hit input {
+  position: absolute;
+  opacity: 0;
+}
+
+.hit:hover {
+  background: rgb(122 48 69 / 0.08);
+}
+
+.input:has(:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.clear {
+  min-height: var(--target-min);
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  cursor: pointer;
+}

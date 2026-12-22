@@ -1,7 +1,8 @@
 import Link from "next/link";
+import { AppSwitcher } from "./AppSwitcher";
 import styles from "./SystemBar.module.css";
 
-/** The Homegirl header: just the wordmark, which always returns to the home screen. */
+/** The Homegirl header: the wordmark, which returns to the home screen, and the app switcher. */
 export function SystemBar() {
   return (
     <header className={styles.bar}>
@@ -10,6 +11,7 @@ export function SystemBar() {
           <span className={styles.tab} aria-hidden="true" />
           <span className={styles.brand}>homegirl.</span>
         </Link>
+        <AppSwitcher />
       </div>
     </header>
   );

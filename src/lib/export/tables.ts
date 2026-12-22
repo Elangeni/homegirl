@@ -33,6 +33,32 @@ export const EXPORT_TABLES: { name: string; order: string[] }[] = [
   { name: "rewards", order: ["id"] },
   { name: "reward_redemptions", order: ["id"] },
   { name: "xp_entries", order: ["id"] },
+  { name: "books", order: ["id"] },
+  { name: "authors", order: ["id"] },
+  { name: "book_authors", order: ["book_id", "author_id"] },
+  { name: "book_terms", order: ["id"] },
+  { name: "book_term_links", order: ["book_id", "term_id"] },
+  { name: "tbr_entries", order: ["book_id"] },
+  { name: "reading_subscriptions", order: ["id"] },
+  { name: "subscription_prices", order: ["id"] },
+  { name: "readings", order: ["id"] },
+  { name: "reading_term_links", order: ["reading_id", "term_id"] },
+  { name: "book_quotes", order: ["id"] },
+  { name: "series", order: ["id"] },
+  { name: "series_authors", order: ["series_id", "author_id"] },
+  { name: "series_entries", order: ["id"] },
+  { name: "book_access", order: ["id"] },
+  { name: "book_holds", order: ["id"] },
+  { name: "book_clubs", order: ["id"] },
+  { name: "club_selections", order: ["id"] },
+  { name: "club_meetings", order: ["id"] },
+  { name: "club_notes", order: ["id"] },
+  { name: "book_imports", order: ["id"] },
+  { name: "book_import_rows", order: ["import_id", "row_number"] },
+  { name: "discovery_picks", order: ["item_key"] },
+  { name: "fingerprint_feedback", order: ["claim_key"] },
+  { name: "reading_syntheses", order: ["id"] },
+  { name: "book_lookups", order: ["lookup_key"] },
 ];
 
 const PAGE = 1000;
@@ -74,18 +100,21 @@ export function toCsv(rows: Row[], columns?: string[]): string {
   return lines.join("\r\n") + "\r\n";
 }
 
-/** Storage objects worth exporting: pattern images, project photos and reward images. */
-export function imagePaths(tables: Record<string, Row[]>): { path: string; name: string }[] {
+/** Storage objects worth exporting: pattern images, project photos, reward images and book covers. */
+export function imagePaths(tables: Record<string, Row[]>): { path: string; name: string; bucket?: string }[] {
   const seen = new Set<string>();
-  const out: { path: string; name: string }[] = [];
-  const add = (path: unknown, folder: string, id: unknown) => {
+  const out: { path: string; name: string; bucket?: string }[] = [];
+  const add = (path: unknown, folder: string, id: unknown, bucket?: string) => {
     if (typeof path !== "string" || !path || seen.has(path)) return;
     seen.add(path);
     const file = path.split("/").pop() ?? "image";
-    out.push({ path, name: `${folder}/${String(id)}-${file}` });
+    out.push({ path, name: `${folder}/${String(id)}-${file}`, ...(bucket ? { bucket } : {}) });
   };
   for (const a of tables.assets ?? []) add(a.storage_path, "patterns", a.pattern_id ?? a.id);
   for (const p of tables.projects ?? []) add(p.image_path, "projects", p.id);
   for (const r of tables.rewards ?? []) add(r.image_path, "rewards", r.id);
+  // Book covers live in their own private bucket.
+  for (const b of tables.books ?? []) add(b.cover_path, "books", b.id, "book-covers");
+  for (const x of tables.series ?? []) add(x.cover_path, "series", x.id, "book-covers");
   return out;
 }

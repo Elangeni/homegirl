@@ -1,0 +1,140 @@
+.quiet {
+  max-width: 72ch;
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--muted);
+}
+
+.wide {
+  max-width: 68ch;
+}
+
+.wide p + p {
+  margin-top: 10px;
+}
+
+.wide code {
+  overflow-wrap: anywhere;
+}
+
+.patterns {
+  max-width: 780px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pattern {
+  padding: 14px 0 8px;
+  border-top: 1px solid var(--rule);
+}
+
+.claim {
+  display: flex;
+  gap: 14px;
+  align-items: baseline;
+}
+
+.claim p {
+  font-size: 17px;
+  line-height: 26px;
+}
+
+.strength {
+  flex: none;
+  width: 72px;
+  font-weight: 600;
+  font-size: var(--type-small-size);
+  color: var(--muted);
+}
+
+.strength[data-strong] {
+  color: var(--action);
+}
+
+.evidence summary {
+  padding: 8px 0;
+  font-size: 14px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.evidence ul:not(.patterns),
+.sources {
+  margin: 4px 0 8px;
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 24px;
+}
+
+.evidence a,
+.sources a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.sources q {
+  margin-left: 8px;
+  color: var(--muted);
+}
+
+.theme {
+  margin-bottom: 8px;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 19px;
+}
+
+.aspects {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 22px 40px;
+  margin: 0;
+}
+
+.aspects dt {
+  margin-bottom: 4px;
+  font-family: var(--font-display);
+  font-size: 18px;
+}
+
+.aspects dd {
+  margin: 0;
+  line-height: 24px;
+}
+
+.struck {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+@media (max-width: 560px) {
+  .claim {
+    flex-direction: column;
+    gap: 2px;
+  }
+}
+
+/* The evidence and the reply sit under the claim, in one quiet row. */
+.under {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0 18px;
+  margin-left: 86px;
+}
+
+.under summary {
+  min-height: var(--target-min);
+  padding-block: 11px;
+}
+
+.under form {
+  flex: 1 1 100%;
+}
+
+@media (max-width: 560px) {
+  .under {
+    margin-left: 0;
+  }
+}

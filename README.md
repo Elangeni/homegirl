@@ -4,6 +4,8 @@ A personal operating system that keeps an organized, continuously updated record
 
 **V1:** the Homegirl shell plus one app, **Pattern Library**, for sewing, knitting and crochet patterns. Add a pattern when you buy it, with its link, cover and designer; missing covers and details are looked up overnight.
 
+**Since then:** Project Studio, the Whimsy Shop, Book Counter and [The Bookshelf](docs/bookshelf.md), a home for reading. The **Apps** button in the header moves between them.
+
 - Spec: [Homegirl V1 Spec: Shell and Pattern Library](https://claude.ai/artifact/WFuRrDAyUhMca87pqL2Rwf)
 - Agent guide and principles: [CLAUDE.md](CLAUDE.md)
 

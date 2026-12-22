@@ -1,0 +1,11 @@
+.app {
+  min-height: 100dvh;
+  background:
+    radial-gradient(70vmax 40vmax at 0% -10%, rgb(255 189 189 / 0.42), transparent 70%),
+    radial-gradient(50vmax 40vmax at 105% 10%, rgb(186 223 219 / 0.4), transparent 70%),
+    var(--paper);
+  background-attachment: fixed;
+  color: var(--ink);
+  /* The serif has one weight; never fake a bolder one. */
+  font-synthesis: none;
+}

@@ -1,0 +1,85 @@
+.chosen,
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.option,
+.on {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 13px;
+  border: 1px solid rgb(41 37 36 / 0.3);
+  border-radius: var(--radius-pill);
+  background: var(--glass-fill-strong);
+  font-size: var(--type-label-size);
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.option:hover {
+  background: var(--inset);
+}
+
+.on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--vanilla);
+}
+
+.count {
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+.clear {
+  min-height: 36px;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  font-size: var(--type-label-size);
+  color: var(--action);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.facets {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.facets[aria-busy="true"] {
+  opacity: 0.7;
+}
+
+.facet {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.facet legend {
+  padding: 0 0 8px;
+  font-weight: 600;
+  font-size: var(--type-label-size);
+}
+
+.foot {
+  position: sticky;
+  bottom: -26px;
+  display: flex;
+  gap: 10px;
+  margin: 22px -26px -26px;
+  padding: 16px 26px;
+  background: var(--vanilla);
+  border-top: 1px solid var(--rule);
+}

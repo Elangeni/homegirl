@@ -1,0 +1,50 @@
+.menu {
+  width: min(300px, calc(100vw - 16px));
+}
+
+.family + .family {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule);
+}
+
+.heading {
+  padding: 4px 8px;
+  font-family: var(--font-text);
+  font-weight: 600;
+  font-size: var(--type-micro-size);
+  line-height: var(--type-micro-line);
+  letter-spacing: var(--type-micro-track);
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.app {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 50px;
+  padding: 6px 8px;
+  border-radius: var(--radius-s);
+  font-weight: 600;
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+}
+
+.app:hover,
+.app[aria-current] {
+  background: var(--inset);
+}
+
+.here {
+  margin-left: auto;
+  font-weight: 400;
+  font-size: var(--type-small-size);
+  color: var(--muted);
+}
