@@ -20,7 +20,7 @@ A personal reading app inside Homegirl, at `/bookshelf`. This page is its plan, 
 
 - `supabase/migrations/20261222100000_bookshelf.sql`: tables, functions, row-level security, `book-covers` bucket.
 - `src/lib/bookshelf/`: all logic. `model` (types, dates, matching), `data` (reads), `write` (validated writes), `browse`, `series`, `subscriptions`, `insights`, `fingerprint`, `synthesis` (Claude), `providers` (lookups), `enrich`, `discovery`, `suggestions`, `import/`, `export`, `server` (the signed-in client; everything goes through it).
-- `src/app/bookshelf/`: pages, `actions.ts`, shared pieces in `_ui/`.
+- `src/app/bookshelf/`: pages, `actions.ts`, shared pieces in `_ui/`. The stars, sheet, confirm button and `useAct` are in `src/ui/`, shared with the Pattern Library and Project Studio.
 - `src/app/_components/destinations.ts`: the list of Homegirl apps. The home screen and the switcher both read it, so a new app is one entry plus its own folder.
 - `[data-app="bookshelf"]` in `src/ui/tokens.css`: the app's colors and type, over Homegirl's tokens.
 

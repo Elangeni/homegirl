@@ -1,0 +1,245 @@
+/* Patterns on a project: attached ones, choosing one, and the question after finishing. */
+
+.attached {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* In a list of projects: a little air above, none wasted below. */
+.compact {
+  gap: 0;
+  margin: 6px 0 -8px;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.pattern {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: var(--target-min);
+  color: var(--ink);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.name {
+  font-weight: 600;
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+  overflow-wrap: anywhere;
+}
+
+a.pattern:hover .name {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.designer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  font-size: var(--type-small-size);
+  line-height: var(--type-small-line);
+  color: var(--muted);
+}
+
+.textButton {
+  align-self: flex-start;
+  min-height: var(--target-min);
+  padding: 0;
+  background: none;
+  border: 0;
+  font-size: var(--type-small-size);
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.textButton:hover {
+  color: var(--ink);
+}
+
+.itemActions,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 8px 0 20px;
+}
+
+.muted {
+  font-size: var(--type-small-size);
+  line-height: var(--type-small-line);
+  color: var(--muted);
+}
+
+.error {
+  padding: 6px 10px;
+  background: var(--accent-soft);
+  border-radius: var(--radius-s);
+  font-size: var(--type-small-size);
+  color: var(--ink);
+}
+
+/* Choosing a pattern */
+
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.search {
+  width: 100%;
+  min-height: var(--target-min);
+  padding: 8px 12px;
+  background: var(--glass-fill-strong);
+  border: 1px solid rgb(41 37 36 / 0.14);
+  border-radius: var(--radius-s);
+  font-size: var(--type-body-size);
+  color: var(--ink);
+}
+
+.search:focus-visible {
+  outline: none;
+  border: 2px solid var(--ink);
+  padding: 7px 11px;
+}
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  max-height: 46dvh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  border-block: 1px solid var(--rule);
+}
+
+.choices li + li {
+  border-top: 1px solid var(--rule);
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 6px;
+  background: none;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.choice:hover:not(:disabled) {
+  background: var(--inset);
+}
+
+.choice:focus-visible {
+  outline-offset: -2px;
+}
+
+.choice:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+/* After finishing a project. It waits in the corner and never blocks the page. */
+
+.ask {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(400px, calc(100vw - 24px));
+  max-height: calc(100dvh - var(--system-bar-height) - 40px);
+  padding: 18px 20px 20px;
+  overflow-y: auto;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-m);
+  box-shadow: var(--glass-shadow-lift);
+}
+
+.askHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.askTitle {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--type-title-size);
+  line-height: var(--type-title-line);
+  letter-spacing: var(--type-title-track);
+}
+
+.close {
+  flex: none;
+  width: var(--target-min);
+  height: var(--target-min);
+  margin: -8px -10px 0 0;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.close:hover {
+  background: var(--inset);
+}
+
+.askForm {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+@media (max-width: 560px) {
+  .ask {
+    right: 12px;
+    bottom: 12px;
+    max-height: 72dvh;
+  }
+}

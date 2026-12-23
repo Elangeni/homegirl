@@ -23,7 +23,7 @@ import { TextField } from "@/ui/TextField";
 import { importRows, readImportFile, type ReadFile } from "../actions";
 import { Check, FormError, Select } from "../_ui/fields";
 import forms from "../_ui/forms.module.css";
-import { useAct } from "../_ui/useAct";
+import { useAct } from "@/ui/useAct";
 import styles from "./data.module.css";
 
 const MAX_FILE = 3.5 * 1024 * 1024;

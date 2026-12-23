@@ -19,13 +19,16 @@ import {
   swapCommitment,
   updateWindow,
 } from "@/lib/projects/commitments";
-import { createProject, setArchived, setProjectImage, updateProject, type Result } from "@/lib/projects/data";
+import { listEditChoices } from "@/lib/library/pattern";
+import type { Outcome } from "@/lib/outcome";
+import { createProject, getProject, setArchived, setProjectImage, updateProject, type Result } from "@/lib/projects/data";
+import { attachPatterns, detachPattern, listPatternChoices, readPatternAsk, replacePattern, type LinkedPattern, type PatternAsk } from "@/lib/projects/patterns";
 import { DEFAULT_COMMITMENT_XP, momentFor, type XpMoment } from "@/lib/projects/xp";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type FormState =
   | { status: "idle" }
-  | { status: "saved"; note?: string; celebrate?: XpMoment }
+  | { status: "saved"; note?: string; celebrate?: XpMoment; ask?: PatternAsk }
   | { status: "error"; message: string };
 
 async function withClient<T>(work: (supabase: NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>, ownerId: string) => Promise<Result<T>>) {
@@ -39,10 +42,10 @@ async function withClient<T>(work: (supabase: NonNullable<Awaited<ReturnType<typ
   }
 }
 
-function state(result: Result<unknown>, celebrate?: XpMoment | null): FormState {
+function state(result: Result<unknown>, celebrate?: XpMoment | null, ask?: PatternAsk | null): FormState {
   if (!result.ok) return { status: "error", message: result.error };
   refresh();
-  return { status: "saved", note: result.note, ...(celebrate ? { celebrate } : {}) };
+  return { status: "saved", note: result.note, ...(celebrate ? { celebrate } : {}), ...(ask ? { ask } : {}) };
 }
 
 type Client = NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>;
@@ -51,47 +54,81 @@ type Client = NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>
  * Runs a status change and works out whether it's worth a celebration. The database
  * awards XP itself; this only reads what the change wrote to the ledger, so XP
  * earned gets a toast and a completed window gets the bigger moment.
+ *
+ * Given the project, it also works out whether to ask about its patterns: only when this
+ * change is what finished it. Trouble there never gets in the way of finishing.
  */
 async function withCelebration<T>(
   status: unknown,
   work: (s: Client, ownerId: string) => Promise<Result<T>>,
-): Promise<{ result: Result<T>; celebrate: XpMoment | null }> {
+  projectId?: string,
+): Promise<{ result: Result<T>; celebrate: XpMoment | null; ask: PatternAsk | null }> {
   let celebrate: XpMoment | null = null;
+  let ask: PatternAsk | null = null;
   const result = await withClient(async (s, ownerId) => {
     const watch = status === "completed";
     const before = watch ? await latestEntryAt(s) : null;
+    const project = watch && projectId ? await getProject(s, projectId).catch(() => null) : null;
     const out = await work(s, ownerId);
     if (out.ok && watch) {
       const entries = await entriesSince(s, before);
       if (entries.length) celebrate = momentFor(entries, await listWindows(s), await readBalance(s, ownerId));
+      if (project && project.status !== "completed") ask = await readPatternAsk(s, project.id).catch(() => null);
     }
     return out;
   });
-  return { result, celebrate };
+  return { result, celebrate, ask };
 }
 
-/** Quick add from the list: name, craft and status. */
-export async function addProject(_prev: FormState, formData: FormData): Promise<FormState> {
-  const result = await withClient((s, ownerId) =>
-    createProject(s, ownerId, { name: formData.get("name"), craft: formData.get("craft"), status: formData.get("status") ?? "planned" }),
-  );
-  return state(result);
+/** Runs a change to a project and its patterns, then has the page show it. */
+async function change<T>(work: (s: Client, ownerId: string) => Promise<Result<T>>): Promise<Outcome<T>> {
+  const result = await withClient(work);
+  if (!result.ok) return result;
+  refresh();
+  return { ok: true, value: result.value as T };
+}
+
+/** Adds a project, with any patterns chosen for it. Answers with the project's id. */
+export async function addProject(input: { id: string; name: string; craft: string; status?: string; patternIds: string[] }): Promise<Outcome<string>> {
+  const { id, name, craft, status = "planned", patternIds } = input;
+  return change((s, ownerId) => createProject(s, ownerId, { id, name, craft, status, patternIds }));
+}
+
+/** The library, for choosing a pattern without leaving the page. */
+export async function readPatternChoices(): Promise<Outcome<{ patterns: LinkedPattern[]; designers: string[]; categories: string[] }>> {
+  const result = await withClient(async (s) => {
+    const [patterns, { designers, categories }] = await Promise.all([listPatternChoices(s), listEditChoices()]);
+    return { ok: true, value: { patterns, designers, categories } };
+  });
+  return result.ok ? { ok: true, value: result.value! } : result;
+}
+
+export async function attachPattern(projectId: string, patternId: string): Promise<Outcome> {
+  return change((s, ownerId) => attachPatterns(s, ownerId, projectId, [patternId]));
+}
+
+export async function swapPattern(projectId: string, fromId: string, toId: string): Promise<Outcome> {
+  return change((s) => replacePattern(s, projectId, fromId, toId));
+}
+
+export async function removePatternFromProject(projectId: string, patternId: string): Promise<Outcome> {
+  return change((s) => detachPattern(s, projectId, patternId));
 }
 
 /** One-tap status change from the list. */
 export async function changeStatus(projectId: string, status: string): Promise<FormState> {
-  const { result, celebrate } = await withCelebration(status, (s) => updateProject(s, projectId, { status }));
-  return state(result, celebrate);
+  const { result, celebrate, ask } = await withCelebration(status, (s) => updateProject(s, projectId, { status }), projectId);
+  return state(result, celebrate, ask);
 }
 
 export async function saveProject(projectId: string, _prev: FormState, formData: FormData): Promise<FormState> {
-  const { result, celebrate } = await withCelebration(formData.get("status"), async (s, ownerId) => {
+  const work = async (s: Client, ownerId: string): Promise<Result> => {
     const saved = await updateProject(s, projectId, {
       name: formData.get("name"),
       craft: formData.get("craft"),
       status: formData.get("status"),
-      patternId: formData.get("patternId") ?? "",
       notes: formData.get("notes") ?? "",
+      alterations: formData.get("alterations") ?? "",
     });
     if (!saved.ok) return saved;
     const file = formData.get("image");
@@ -100,8 +137,9 @@ export async function saveProject(projectId: string, _prev: FormState, formData:
       return setProjectImage(s, ownerId, projectId, { bytes: await file.arrayBuffer(), type: file.type });
     }
     return saved;
-  });
-  return state(result.ok ? { ok: true, note: "Saved." } : result, celebrate);
+  };
+  const { result, celebrate, ask } = await withCelebration(formData.get("status"), work, projectId);
+  return state(result.ok ? { ok: true, note: "Saved." } : result, celebrate, ask);
 }
 
 export async function archiveProject(projectId: string, archived: boolean): Promise<FormState> {

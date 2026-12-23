@@ -16,8 +16,8 @@ import { Cover } from "./Cover";
 import { FormError, PartialDate, Radios, Select, Tags, TextArea, num } from "./fields";
 import forms from "./forms.module.css";
 import { useSaved } from "./Fresh";
-import { StarInput } from "./Stars";
-import { useAct } from "./useAct";
+import { StarInput } from "@/ui/StarInput";
+import { useAct } from "@/ui/useAct";
 
 export type ShelfEntry = Matchable & { title: string; authors: string[] };
 const PLACES = [

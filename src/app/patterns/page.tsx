@@ -10,18 +10,20 @@ import {
   type BrowseEntry,
   type BrowsePrefs,
   type BrowseState,
+  type FacetKey,
   LIBRARY_PREFS_KEY,
 } from "@/lib/library/browse";
-import { garmentArtFor, GENERIC_ART } from "@/lib/library/garment-art";
 import { listLibrary } from "@/lib/library/patterns";
 import { getPreference } from "@/lib/preferences";
 import { Button, ButtonLink } from "@/ui/Button";
 import { Notice } from "@/ui/Notice";
 import { PageContent } from "@/ui/PageContent";
-import { PatternImage, type ImageCandidate } from "@/ui/PatternImage";
+import { PatternImage } from "@/ui/PatternImage";
+import { Rating } from "@/ui/StarRow";
 import { SystemBar } from "@/ui/SystemBar";
 import { FavoriteButton } from "./FavoriteButton";
 import { FilterSelect } from "./FilterSelect";
+import { patternImages } from "./images";
 import { PrefSaver } from "./PrefSaver";
 import styles from "./page.module.css";
 
@@ -39,17 +41,10 @@ const SORTS = [
   { value: "designer", label: "Designer" },
   { value: "acquired", label: "Newest purchase" },
   { value: "added", label: "Recently added" },
+  { value: "rating", label: "Highest rated" },
+  { value: "unrated", label: "Unrated first" },
+  { value: "again", label: "Would make again" },
 ] as const;
-
-function images(e: BrowseEntry, mode: BrowseState["image"]): { verified: ImageCandidate[]; fallbacks: ImageCandidate[] } {
-  const cover = e.coverId ? { src: `/images/${e.coverId}`, alt: `Cover of ${e.name}` } : null;
-  const drawing = e.lineDrawingId ? { src: `/images/${e.lineDrawingId}`, alt: `Line drawing of ${e.name}` } : null;
-  const art = garmentArtFor(e.category);
-  // The name sits right beside the image, so illustrations carry an empty alt.
-  const fallbacks = [{ src: art.src, alt: "" }, ...(art.key === "generic" ? [] : [{ src: GENERIC_ART.src, alt: "" }])];
-  const verified = (mode === "drawing" ? [drawing] : [cover, drawing]).filter((c): c is ImageCandidate => Boolean(c));
-  return { verified, fallbacks };
-}
 
 function meta(e: BrowseEntry) {
   return [
@@ -64,7 +59,7 @@ function meta(e: BrowseEntry) {
     .join(" · ");
 }
 
-function hrefMap(state: BrowseState, key: "category" | "designer" | "format" | "audience", values: string[]) {
+function hrefMap(state: BrowseState, key: Exclude<FacetKey, "craft">, values: string[]) {
   return Object.fromEntries([["", browseHref(state, { [key]: null })], ...values.map((v) => [v, browseHref(state, { [key]: v })])]);
 }
 
@@ -73,7 +68,7 @@ function Results({ entries, state }: { entries: BrowseEntry[]; state: BrowseStat
     return (
       <ul className={styles.list} aria-label="Patterns">
         {entries.map((e) => {
-          const img = images(e, state.image);
+          const img = patternImages(e, state.image);
           return (
             <li key={e.id} className={styles.row}>
               <Link href={`/patterns/${e.id}`} className={styles.rowLink}>
@@ -82,6 +77,7 @@ function Results({ entries, state }: { entries: BrowseEntry[]; state: BrowseStat
                   <span className={styles.name}>{e.name}</span>
                   <span className={styles.designer}>{e.designer}</span>
                   <span className={styles.meta}>{meta(e)}</span>
+                  <Rating value={e.rating} />
                 </span>
               </Link>
               <FavoriteButton patternId={e.id} favorite={e.favorite} name={e.name} />
@@ -94,13 +90,14 @@ function Results({ entries, state }: { entries: BrowseEntry[]; state: BrowseStat
   return (
     <ul className={styles.grid} aria-label="Patterns">
       {entries.map((e) => {
-        const img = images(e, state.image);
+        const img = patternImages(e, state.image);
         return (
           <li key={e.id} className={styles.card}>
             <Link href={`/patterns/${e.id}`} className={styles.cardLink}>
               <PatternImage images={img.verified} fallbacks={img.fallbacks} size="card" labelFallback />
               <span className={styles.name}>{e.name}</span>
               <span className={styles.designer}>{e.designer}</span>
+              <Rating value={e.rating} />
             </Link>
             <FavoriteButton patternId={e.id} favorite={e.favorite} name={e.name} />
           </li>
@@ -128,7 +125,7 @@ async function Library({ searchParams }: { searchParams: PageProps<"/patterns">[
   }
   const result = browse(all, state);
   const active = activeFilters(state);
-  const filtersOpen = Boolean(state.category || state.designer || state.format || state.audience);
+  const filtersOpen = Boolean(state.category || state.designer || state.format || state.audience || state.rating || state.again);
   const showCraft = true; // Always: knitting and crochet are first-class even before any are imported.
 
   return (
@@ -149,7 +146,7 @@ async function Library({ searchParams }: { searchParams: PageProps<"/patterns">[
               placeholder="Search name, designer, number or category"
             />
             {/* Keep the other filters when searching. */}
-            {(["craft", "category", "designer", "format", "audience", "missing"] as const).map((k) =>
+            {(["craft", "category", "designer", "format", "audience", "rating", "again", "missing"] as const).map((k) =>
               state[k] ? <input key={k} type="hidden" name={k} value={state[k]!} /> : null,
             )}
             {state.favorites ? <input type="hidden" name="favorites" value="1" /> : null}
@@ -209,6 +206,20 @@ async function Library({ searchParams }: { searchParams: PageProps<"/patterns">[
               allLabel="Anyone"
               options={result.facets.audience}
               hrefs={hrefMap(state, "audience", result.facets.audience.map((f) => f.value))}
+            />
+            <FilterSelect
+              label="My rating"
+              value={state.rating}
+              allLabel="Any rating"
+              options={result.facets.rating}
+              hrefs={hrefMap(state, "rating", result.facets.rating.map((f) => f.value))}
+            />
+            <FilterSelect
+              label="Make again?"
+              value={state.again}
+              allLabel="Any answer"
+              options={result.facets.again}
+              hrefs={hrefMap(state, "again", result.facets.again.map((f) => f.value))}
             />
           </div>
         </details>

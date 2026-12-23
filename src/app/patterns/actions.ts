@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { requireOwner } from "@/lib/auth";
 import { createPattern } from "@/lib/library/edit";
-import { LIBRARY_PREFS_KEY, type BrowsePrefs } from "@/lib/library/browse";
+import { LIBRARY_PREFS_KEY, SORT_KEYS, type BrowsePrefs } from "@/lib/library/browse";
 import { setPreference } from "@/lib/preferences";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -58,7 +58,7 @@ export async function saveLibraryPrefs(prefs: BrowsePrefs): Promise<void> {
   const clean: BrowsePrefs = {};
   if (prefs.view === "grid" || prefs.view === "list") clean.view = prefs.view;
   if (prefs.image === "cover" || prefs.image === "drawing") clean.image = prefs.image;
-  if (prefs.sort && ["name", "designer", "acquired", "added"].includes(prefs.sort)) clean.sort = prefs.sort;
+  if (prefs.sort && SORT_KEYS.includes(prefs.sort)) clean.sort = prefs.sort;
   try {
     await setPreference(LIBRARY_PREFS_KEY, clean);
   } catch {

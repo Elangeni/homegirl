@@ -13,7 +13,7 @@ import { BookForm, type ShelfEntry } from "../_ui/BookForm";
 import { Cover } from "../_ui/Cover";
 import { FormError } from "../_ui/fields";
 import forms from "../_ui/forms.module.css";
-import { useAct } from "../_ui/useAct";
+import { useAct } from "@/ui/useAct";
 import styles from "./add.module.css";
 
 const PLACES = ["want", "reading", "finished", "dnf", "shelf"];

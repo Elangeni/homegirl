@@ -5,7 +5,7 @@ import { shrinkUpload } from "@/ui/shrinkUpload";
 import { uploadCover } from "../actions";
 import styles from "./BookForm.module.css";
 import { FormError } from "./fields";
-import { useAct } from "./useAct";
+import { useAct } from "@/ui/useAct";
 
 /** Adds or changes a book's cover in one step, without opening the whole form. */
 export function CoverButton({ id, has }: { id: string; has: boolean }) {

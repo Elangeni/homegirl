@@ -4,6 +4,7 @@ import { useId, useOptimistic, useTransition } from "react";
 import { STATUSES, type ProjectStatus } from "@/lib/projects/model";
 import { celebrate } from "@/ui/Celebration";
 import { changeStatus } from "./actions";
+import { askAboutPatterns } from "./PatternAsk";
 import styles from "./page.module.css";
 
 /** Changes a project's status in one step, right from the list. */
@@ -27,7 +28,9 @@ export function StatusSelect({ projectId, status, name }: { projectId: string; s
           start(async () => {
             setShown(next);
             const result = await changeStatus(projectId, next);
-            if (result.status === "saved" && result.celebrate) celebrate(result.celebrate);
+            if (result.status !== "saved") return;
+            if (result.celebrate) celebrate(result.celebrate);
+            if (result.ask) askAboutPatterns(result.ask);
           });
         }}
       >

@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Cover, type CoverBook } from "./Cover";
 import styles from "./Shelf.module.css";
-import { Rating } from "./StarRow";
+import { Rating } from "@/ui/StarRow";
 
 export type ShelfItem = CoverBook & { rating?: number | null; note?: ReactNode; extra?: ReactNode };
 

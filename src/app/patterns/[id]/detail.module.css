@@ -231,3 +231,50 @@
   padding: 9px 0 6px;
   border-top: 1px solid var(--rule);
 }
+
+/* Projects made from the pattern */
+
+.make {
+  display: flex;
+  gap: 14px;
+  padding: 8px 0;
+}
+
+.makePhoto {
+  flex: none;
+  width: 72px;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: var(--radius-s);
+  background: var(--inset);
+}
+
+.makeText {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.makeName {
+  /* A taller hit area for touch, without changing the layout. */
+  align-self: flex-start;
+  padding: 10px 0;
+  margin: -10px 0;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+
+/* The first few lines; the project has the rest. */
+.makeNote {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  font-size: var(--type-small-size);
+  line-height: var(--type-small-line);
+}

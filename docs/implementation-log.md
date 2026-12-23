@@ -2,6 +2,23 @@
 
 A running record of what landed, the decisions behind it, and what's blocked. Newest first.
 
+## December 2026, pattern ratings and projects (branch `pattern-ratings-and-projects`)
+
+At the owner's request: patterns can be rated and reviewed, and projects can use any number of patterns from the library.
+
+| Area | What it does | How it was checked |
+| --- | --- | --- |
+| Ratings and reviews | On a pattern's page, one press on the stars saves an overall rating (1 to 5, in halves). "Write a review" opens the rest, all optional: four detail ratings, make it again, a review, notes for next time and suggested alterations. Everything can be edited, cleared or removed. Cards show stars only when there's a rating. | Unit and database tests; rated, edited and seen on the row and page in the browser. |
+| Library filters | Filter by rating, unrated and make it again; sort by highest rated, unrated first and would make again. | Unit tests; filters used in the browser. |
+| Patterns on projects | A searchable picker (cover, name, designer, rating) in quick add, the project page, the Studio's window and Edit window. A missing pattern can be added inside the picker and is attached at once. Attach, replace and detach save immediately. | Database tests, including moves between window and backlog; each action used in the browser. |
+| Usage on a pattern's page | Projects grouped by status with photo, finish date, alterations and notes, how many times it's been made, and "Start another project". | Database tests; used in the browser. |
+| After finishing | A small card offers to rate the pattern. It starts from saved answers and sends only what changed. It can be dismissed, and the project is already saved and its XP awarded. | Both a new and an existing rating in the browser. |
+| Deleting a pattern | New. Asks first and says what goes and what stays. Projects keep their notes and photo. | Database test; used in the browser. |
+
+Known limits: a project still has one photo. A deleted pattern that's still in the owner's Ravelry library can come back when they press the Ravelry sync button.
+
+**Migration** `20261223000000_pattern_reviews_and_links.sql`: adds `pattern_reviews`, `project_patterns` and `projects.alterations`, copies existing `projects.pattern_id` links across, and keeps a trigger so the previous version of the app still works against the new schema. Apply it before deploying.
+
 ## December 2026, The Bookshelf (branch `bookshelf`)
 
 A reading app at `/bookshelf`, and an app switcher in the header of every page. Its plan, decisions and definitions are in [bookshelf.md](bookshelf.md).

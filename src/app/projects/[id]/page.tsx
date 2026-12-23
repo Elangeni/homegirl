@@ -6,7 +6,10 @@ import { readProject } from "@/lib/projects/server";
 import { PageContent } from "@/ui/PageContent";
 import { PageHeader } from "@/ui/PageHeader";
 import { Celebrations } from "@/ui/Celebration";
+import { Eyebrow } from "@/ui/Eyebrow";
 import { SystemBar } from "@/ui/SystemBar";
+import { PatternAsks } from "../PatternAsk";
+import { ProjectPatterns } from "../ProjectPatterns";
 import { ProjectForm } from "./ProjectForm";
 import styles from "./project.module.css";
 
@@ -14,7 +17,7 @@ export const metadata: Metadata = { title: "Project" };
 
 async function Detail({ params }: { params: PageProps<"/projects/[id]">["params"] }) {
   const { id } = await params;
-  const { project, patterns } = await readProject(id);
+  const project = await readProject(id);
   if (!project) notFound();
   return (
     <>
@@ -38,15 +41,13 @@ async function Detail({ params }: { params: PageProps<"/projects/[id]">["params"
               · {project.commitment.xp} XP{project.commitment.earned ? " earned" : " when it’s completed"}.
             </p>
           ) : null}
-          {project.patternId ? (
-            <p className={styles.note}>
-              Pattern:{" "}
-              <Link href={`/patterns/${project.patternId}`} className={styles.link}>
-                {project.patternName}
-              </Link>
-            </p>
-          ) : null}
-          <ProjectForm project={project} patterns={patterns} />
+          <section className={styles.patterns} aria-labelledby="project-patterns">
+            <Eyebrow as="h2" tone="muted" id="project-patterns">
+              Patterns
+            </Eyebrow>
+            <ProjectPatterns project={project} patterns={project.patterns} />
+          </section>
+          <ProjectForm project={project} />
         </div>
       </div>
     </>
@@ -66,6 +67,7 @@ export default function ProjectPage(props: PageProps<"/projects/[id]">) {
           <Detail params={props.params} />
         </Suspense>
       </PageContent>
+      <PatternAsks />
     </>
   );
 }

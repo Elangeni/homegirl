@@ -6,14 +6,14 @@ import type { View } from "@/lib/bookshelf/browse";
 import { formatDate, latestRating, sortReadings, type ShelfBook } from "@/lib/bookshelf/model";
 import { Button } from "@/ui/Button";
 import { bulkTag, deleteBooks } from "../actions";
-import { Confirm } from "../_ui/Confirm";
+import { Confirm } from "@/ui/Confirm";
 import { Cover } from "../_ui/Cover";
 import { FormError, Select, Tags } from "../_ui/fields";
 import forms from "../_ui/forms.module.css";
 import { Shelf } from "../_ui/Shelf";
-import { Rating } from "../_ui/StarRow";
+import { Rating } from "@/ui/StarRow";
 import { StatusMenu } from "../_ui/StatusMenu";
-import { useAct } from "../_ui/useAct";
+import { useAct } from "@/ui/useAct";
 import styles from "./library.module.css";
 
 const KINDS = [

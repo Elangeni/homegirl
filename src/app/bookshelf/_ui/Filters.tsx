@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import { browseHref, toggleFilter, valueLabel, type BrowseState, type Facet, type FacetKey } from "@/lib/bookshelf/browse";
 import { Button } from "@/ui/Button";
 import styles from "./Filters.module.css";
-import { Sheet } from "./Sheet";
+import { Sheet } from "@/ui/Sheet";
 
 const FEW = 14;
 

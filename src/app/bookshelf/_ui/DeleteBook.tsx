@@ -2,9 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { deleteBooks } from "../actions";
-import { Confirm } from "./Confirm";
+import { Confirm } from "@/ui/Confirm";
 import { FormError } from "./fields";
-import { useAct } from "./useAct";
+import { useAct } from "@/ui/useAct";
 
 export function DeleteBook({ id, title, readings, then }: { id: string; title: string; readings: number; then?: string }) {
   const router = useRouter();

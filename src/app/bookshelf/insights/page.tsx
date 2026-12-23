@@ -24,7 +24,7 @@ import { PageContent } from "@/ui/PageContent";
 import { Cover } from "../_ui/Cover";
 import lists from "../_ui/lists.module.css";
 import { Empty, Loading, Section, ShelfHeader } from "../_ui/Page";
-import { Rating } from "../_ui/StarRow";
+import { Rating } from "@/ui/StarRow";
 import styles from "./insights.module.css";
 import { RangeForm } from "./RangeForm";
 

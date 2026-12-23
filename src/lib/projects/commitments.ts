@@ -6,13 +6,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Result } from "./data";
 import type { ProjectCraft, ProjectStatus } from "./model";
+import { LINKED_PATTERNS, toLinkedPatterns, type LinkedPattern, type LinkRow } from "./patterns";
 import { DEFAULT_BONUS_XP, parseXp, windowSummary, type LedgerEntry, type WindowSummary, type XpKind } from "./xp";
 
 export type Commitment = {
   id: string;
   xp: number;
   earned: boolean;
-  project: { id: string; name: string; craft: ProjectCraft; status: ProjectStatus; archived: boolean };
+  project: { id: string; name: string; craft: ProjectCraft; status: ProjectStatus; archived: boolean; patterns: LinkedPattern[] };
 };
 
 export type CommitmentWindow = {
@@ -48,7 +49,14 @@ type WindowRow = {
     award_id: string | null;
     position: number;
     added_at: string;
-    projects: { id: string; name: string; craft: ProjectCraft; status: ProjectStatus; archived_at: string | null } | null;
+    projects: {
+      id: string;
+      name: string;
+      craft: ProjectCraft;
+      status: ProjectStatus;
+      archived_at: string | null;
+      project_patterns: LinkRow[];
+    } | null;
   }[];
 };
 
@@ -56,7 +64,9 @@ type WindowRow = {
 export async function listWindows(supabase: SupabaseClient): Promise<CommitmentWindow[]> {
   const { data, error } = await supabase
     .from("commitment_windows")
-    .select("id, name, bonus_xp, created_at, completed_at, commitments(id, xp, award_id, position, added_at, projects(id, name, craft, status, archived_at))")
+    .select(
+      `id, name, bonus_xp, created_at, completed_at, commitments(id, xp, award_id, position, added_at, projects(id, name, craft, status, archived_at, ${LINKED_PATTERNS}))`,
+    )
     .order("created_at", { ascending: true });
   fail("read commitment windows", error);
   const rows = (data ?? []) as unknown as WindowRow[];
@@ -75,6 +85,7 @@ export async function listWindows(supabase: SupabaseClient): Promise<CommitmentW
             craft: c.projects!.craft,
             status: c.projects!.status,
             archived: Boolean(c.projects!.archived_at),
+            patterns: toLinkedPatterns(c.projects!.project_patterns),
           },
         }));
       return {

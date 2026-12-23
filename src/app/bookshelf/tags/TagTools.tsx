@@ -5,11 +5,11 @@ import { ASPECTS, type Term, type TermKind } from "@/lib/bookshelf/model";
 import { Button } from "@/ui/Button";
 import { TextField } from "@/ui/TextField";
 import { addTerm, deleteTerm, editTerm } from "../actions";
-import { Confirm } from "../_ui/Confirm";
+import { Confirm } from "@/ui/Confirm";
 import { FormError, Select } from "../_ui/fields";
 import forms from "../_ui/forms.module.css";
-import { Sheet } from "../_ui/Sheet";
-import { useAct } from "../_ui/useAct";
+import { Sheet } from "@/ui/Sheet";
+import { useAct } from "@/ui/useAct";
 
 const hasAspect = (kind: TermKind) => kind === "positive" || kind === "negative";
 

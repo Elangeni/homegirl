@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import type { CommitmentWindow } from "@/lib/projects/commitments";
 import type { Project } from "@/lib/projects/data";
-import { PROJECT_CRAFTS, type ProjectStatus } from "@/lib/projects/model";
+import { canUsePatterns, PROJECT_CRAFTS, type ProjectStatus } from "@/lib/projects/model";
 import { readStudio } from "@/lib/projects/server";
 import { Eyebrow } from "@/ui/Eyebrow";
 import { Notice } from "@/ui/Notice";
@@ -11,6 +11,8 @@ import { PageContent } from "@/ui/PageContent";
 import { PageHeader } from "@/ui/PageHeader";
 import { Celebrations } from "@/ui/Celebration";
 import { SystemBar } from "@/ui/SystemBar";
+import { PatternAsks } from "./PatternAsk";
+import { ProjectPatterns } from "./ProjectPatterns";
 import { QuickAdd } from "./QuickAdd";
 import { StatusSelect } from "./StatusSelect";
 import { WindowPanel } from "./windows/WindowPanel";
@@ -20,7 +22,7 @@ export const metadata: Metadata = { title: "Project Studio" };
 
 const CRAFT = Object.fromEntries(PROJECT_CRAFTS.map((c) => [c.value, c.label]));
 
-function ProjectRow({ id, name, meta, status }: { id: string; name: string; meta: string; status: ProjectStatus | null }) {
+function ProjectRow({ id, name, meta, status, children }: { id: string; name: string; meta: string; status: ProjectStatus | null; children?: ReactNode }) {
   return (
     <li className={styles.project}>
       <div className={styles.projectText}>
@@ -28,6 +30,7 @@ function ProjectRow({ id, name, meta, status }: { id: string; name: string; meta
           {name}
         </Link>
         <span className={styles.projectMeta}>{meta}</span>
+        {children}
       </div>
       {status ? <StatusSelect projectId={id} status={status} name={name} /> : null}
     </li>
@@ -45,7 +48,9 @@ function WindowProjects({ window: w }: { window: CommitmentWindow }) {
           name={p.name}
           meta={[CRAFT[p.craft], `${xp} XP${earned ? " earned" : ""}`, p.archived ? "Archived" : null].filter(Boolean).join(" · ")}
           status={p.archived ? null : p.status}
-        />
+        >
+          {canUsePatterns(p.craft) || p.patterns.length ? <ProjectPatterns compact project={p} patterns={p.patterns} /> : null}
+        </ProjectRow>
       ))}
     </ul>
   );
@@ -71,7 +76,7 @@ function ProjectRows({ projects }: { projects: Project[] }) {
           key={p.id}
           id={p.id}
           name={p.name}
-          meta={[CRAFT[p.craft], p.patternName, p.commitment?.windowName, p.commitment?.earned ? `${p.commitment.xp} XP earned` : null]
+          meta={[CRAFT[p.craft], ...p.patterns.map((x) => x.name), p.commitment?.windowName, p.commitment?.earned ? `${p.commitment.xp} XP earned` : null]
             .filter(Boolean)
             .join(" · ")}
           status={p.status}
@@ -164,6 +169,7 @@ export default function ProjectStudioPage() {
           <Studio />
         </Suspense>
       </PageContent>
+      <PatternAsks />
     </>
   );
 }

@@ -6,15 +6,16 @@ import { PROJECT_CRAFTS, STATUSES } from "@/lib/projects/model";
 import { Button } from "@/ui/Button";
 import { celebrate } from "@/ui/Celebration";
 import { archiveProject, saveProject, type FormState } from "../actions";
+import { askAboutPatterns } from "../PatternAsk";
 import styles from "./project.module.css";
 
-type Props = { project: Project; patterns: { id: string; name: string; designer: string }[] };
-
-/** Every field of a project on one form; nothing here measures progress. */
-export function ProjectForm({ project, patterns }: Props) {
+/** The project's own fields on one form (its patterns save on their own); nothing here measures progress. */
+export function ProjectForm({ project }: { project: Project }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveProject.bind(null, project.id), { status: "idle" });
   useEffect(() => {
-    if (state.status === "saved" && state.celebrate) celebrate(state.celebrate);
+    if (state.status !== "saved") return;
+    if (state.celebrate) celebrate(state.celebrate);
+    if (state.ask) askAboutPatterns(state.ask);
   }, [state]);
   return (
     <form action={action} className={styles.form}>
@@ -45,19 +46,15 @@ export function ProjectForm({ project, patterns }: Props) {
         </label>
       </div>
       <label className={styles.field}>
-        <span>Pattern (optional)</span>
-        <select name="patternId" defaultValue={project.patternId ?? ""} className={styles.input}>
-          <option value="">No pattern linked</option>
-          {patterns.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-              {p.designer ? ` — ${p.designer}` : ""}
-            </option>
-          ))}
-        </select>
+        <span>
+          Alterations <span className={styles.hint}>(optional) What you changed for this one</span>
+        </span>
+        <textarea name="alterations" defaultValue={project.alterations ?? ""} rows={3} maxLength={20000} className={styles.input} />
       </label>
       <label className={styles.field}>
-        <span>Notes (optional)</span>
+        <span>
+          Notes <span className={styles.hint}>(optional) Fabric, size, construction, anything else about this one</span>
+        </span>
         <textarea name="notes" defaultValue={project.notes ?? ""} rows={8} maxLength={20000} className={styles.input} />
       </label>
       <label className={styles.field}>

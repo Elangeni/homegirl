@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@/ui/Button";
-import styles from "./forms.module.css";
+import { Button } from "./Button";
+import styles from "./Confirm.module.css";
 
 /** A quiet button that asks once, in place, before doing something that can't be undone. */
 export function Confirm({ label, question, yes = "Delete", onYes, busy = false }: { label: string; question: string; yes?: string; onYes: () => void; busy?: boolean }) {

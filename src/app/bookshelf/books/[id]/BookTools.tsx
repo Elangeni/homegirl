@@ -9,8 +9,8 @@ import { Cover } from "../../_ui/Cover";
 import { FormError } from "../../_ui/fields";
 import forms from "../../_ui/forms.module.css";
 import { ReadingSheet } from "../../_ui/ReadingSheet";
-import { Sheet } from "../../_ui/Sheet";
-import { useAct } from "../../_ui/useAct";
+import { Sheet } from "@/ui/Sheet";
+import { useAct } from "@/ui/useAct";
 import styles from "./book.module.css";
 
 export function EditReading({ book, reading, label }: { book: { id: string; title: string }; reading?: Reading; label: string }) {

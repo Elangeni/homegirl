@@ -21,3 +21,6 @@ export const PROJECT_CRAFTS: { value: ProjectCraft; label: string }[] = [
   { value: "leatherwork", label: "Leatherwork" },
   { value: "other", label: "Other" },
 ];
+
+/** Crafts the Pattern Library covers, so a window can offer to attach one. */
+export const canUsePatterns = (craft: ProjectCraft) => craft === "sewing" || craft === "knitting" || craft === "crochet";

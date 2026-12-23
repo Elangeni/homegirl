@@ -50,16 +50,6 @@
   cursor: pointer;
 }
 
-.confirm {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  width: 100%;
-  padding: 14px 16px;
-  border-radius: var(--radius-m);
-  background: var(--accent-soft);
-}
-
 .menu {
   display: flex;
   flex-direction: column;

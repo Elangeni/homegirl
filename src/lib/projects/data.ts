@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { BUCKET, IMAGE_TYPES } from "../enrich/apply";
 import { PROJECT_CRAFTS, STATUSES, type ProjectCraft, type ProjectStatus } from "./model";
+import { attachPatterns, LINKED_PATTERNS, toLinkedPatterns, type LinkedPattern, type LinkRow } from "./patterns";
 
 export type Result<T = undefined> = { ok: true; value?: T; note?: string } | { ok: false; error: string };
 
@@ -14,9 +15,11 @@ export type Project = {
   name: string;
   craft: ProjectCraft;
   status: ProjectStatus;
-  patternId: string | null;
-  patternName: string | null;
+  /** Patterns from the library this project uses, in the order they were attached. */
+  patterns: LinkedPattern[];
   notes: string | null;
+  /** What was changed for this one make; the pattern keeps its own notes. */
+  alterations: string | null;
   imagePath: string | null;
   completedAt: string | null;
   archivedAt: string | null;
@@ -30,21 +33,20 @@ function fail(what: string, error: DbError) {
   if (error) throw new Error(`Couldn't ${what}: ${error.message}`);
 }
 
-const PROJECT_COLUMNS =
-  "id, name, craft, status, pattern_id, notes, image_path, completed_at, archived_at, updated_at, patterns(name), commitments(xp, award_id, window_id, commitment_windows(name))";
+const PROJECT_COLUMNS = `id, name, craft, status, notes, alterations, image_path, completed_at, archived_at, updated_at, ${LINKED_PATTERNS}, commitments(xp, award_id, window_id, commitment_windows(name))`;
 
 type ProjectRow = {
   id: string;
   name: string;
   craft: ProjectCraft;
   status: ProjectStatus;
-  pattern_id: string | null;
   notes: string | null;
+  alterations: string | null;
   image_path: string | null;
   completed_at: string | null;
   archived_at: string | null;
   updated_at: string;
-  patterns: { name: string } | null;
+  project_patterns: LinkRow[];
   commitments: CommitmentRow | CommitmentRow[] | null;
 };
 
@@ -56,9 +58,9 @@ function toProject(r: ProjectRow): Project {
     name: r.name,
     craft: r.craft,
     status: r.status,
-    patternId: r.pattern_id,
-    patternName: r.patterns?.name ?? null,
+    patterns: toLinkedPatterns(r.project_patterns),
     notes: r.notes,
+    alterations: r.alterations,
     imagePath: r.image_path,
     completedAt: r.completed_at,
     archivedAt: r.archived_at,
@@ -94,9 +96,11 @@ export type ProjectInput = {
   name?: unknown;
   craft?: unknown;
   status?: unknown;
-  patternId?: unknown;
   notes?: unknown;
+  alterations?: unknown;
 };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Validates the fields present in input; absent fields are left out. */
 export function cleanProjectInput(input: ProjectInput): Result<Record<string, unknown>> {
@@ -115,30 +119,43 @@ export function cleanProjectInput(input: ProjectInput): Result<Record<string, un
     if (!STATUSES.some((s) => s.value === input.status)) return { ok: false, error: "Choose a status." };
     out.status = input.status;
   }
-  if (input.patternId !== undefined) {
-    const id = typeof input.patternId === "string" ? input.patternId.trim() : "";
-    if (id && !/^[0-9a-f-]{36}$/i.test(id)) return { ok: false, error: "Choose a pattern from the library." };
-    out.pattern_id = id || null;
-  }
-  if (input.notes !== undefined) {
-    const notes = typeof input.notes === "string" ? input.notes.replace(/\r\n/g, "\n").trim() : "";
-    if (notes.length > 20000) return { ok: false, error: "Notes are limited to 20,000 characters." };
-    out.notes = notes || null;
+  for (const [field, label] of [
+    ["notes", "Notes are"],
+    ["alterations", "Alterations are"],
+  ] as const) {
+    if (input[field] === undefined) continue;
+    const text = typeof input[field] === "string" ? input[field].replace(/\r\n/g, "\n").trim() : "";
+    if (text.length > 20000) return { ok: false, error: `${label} limited to 20,000 characters.` };
+    out[field] = text || null;
   }
   return { ok: true, value: out };
 }
 
-export async function createProject(supabase: SupabaseClient, ownerId: string, input: ProjectInput): Promise<Result<string>> {
+/**
+ * Adds a project, with any patterns it uses. Given an id by the form, sending the same
+ * form again makes one project and finishes attaching anything that didn't go through.
+ */
+export async function createProject(
+  supabase: SupabaseClient,
+  ownerId: string,
+  { id, patternIds = [], ...input }: ProjectInput & { id?: unknown; patternIds?: unknown[] },
+): Promise<Result<string>> {
   const cleaned = cleanProjectInput({ status: "planned", ...input });
   if (!cleaned.ok) return cleaned;
   if (!cleaned.value!.name) return { ok: false, error: "Give the project a name." };
+  if (id !== undefined && (typeof id !== "string" || !UUID.test(id))) return { ok: false, error: "Reload the page and try again." };
   const { data, error } = await supabase
     .from("projects")
-    .insert({ owner_id: ownerId, craft: "other", ...cleaned.value })
+    .insert({ ...(id ? { id } : {}), owner_id: ownerId, craft: "other", ...cleaned.value })
     .select("id")
     .single();
-  fail("save the project", error);
-  return { ok: true, value: (data as { id: string }).id };
+  if (!(id && error?.code === "23505")) fail("save the project", error);
+  const projectId = (data as { id: string } | null)?.id ?? (id as string);
+  if (patternIds.length) {
+    const attached = await attachPatterns(supabase, ownerId, projectId, patternIds);
+    if (!attached.ok) return { ok: false, error: `The project is saved, but not its pattern. ${attached.error}` };
+  }
+  return { ok: true, value: projectId };
 }
 
 export async function updateProject(supabase: SupabaseClient, id: string, input: ProjectInput): Promise<Result> {

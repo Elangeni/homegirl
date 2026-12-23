@@ -17,6 +17,8 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
       className={styles.sheet}
       aria-label={title}
       onCancel={(e) => {
+        // Backing out of a file chooser inside the sheet sends this too; only Escape closes it.
+        if (e.target !== e.currentTarget) return;
         e.preventDefault();
         onClose();
       }}
