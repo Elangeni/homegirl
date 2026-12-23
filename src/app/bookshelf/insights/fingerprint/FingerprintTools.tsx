@@ -5,7 +5,7 @@ import { Button } from "@/ui/Button";
 import { answerClaim, askClaude, undoAnswer } from "../../actions";
 import { FormError, TextArea } from "../../_ui/fields";
 import forms from "../../_ui/forms.module.css";
-import { useAct } from "../../_ui/useAct";
+import { useAct } from "@/ui/useAct";
 
 export function AskClaude({ again }: { again: boolean }) {
   const { busy, error, run } = useAct();

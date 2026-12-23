@@ -11,7 +11,7 @@ import { PageContent } from "@/ui/PageContent";
 import { Cover } from "../../_ui/Cover";
 import { Loading, Section } from "../../_ui/Page";
 import { EntryButton } from "../../_ui/records";
-import { Rating } from "../../_ui/StarRow";
+import { Rating } from "@/ui/StarRow";
 import { StatusMenu } from "../../_ui/StatusMenu";
 import styles from "../series.module.css";
 import { FindInstallments, SeriesButton } from "../SeriesForm";

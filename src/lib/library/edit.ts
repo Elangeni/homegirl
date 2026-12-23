@@ -356,3 +356,27 @@ export async function setManualImage(
   await markManual(supabase, ownerId, patternId, role);
   return { ok: true, note: `Saved the ${label}.` };
 }
+
+/**
+ * Deletes a pattern with everything that describes it: its details, images, rating and
+ * notes. Projects that used it stay whole and only lose the link, and purchase records
+ * stay as history.
+ */
+export async function deletePattern(supabase: SupabaseClient, patternId: string): Promise<EditResult> {
+  if (!UUID.test(patternId)) return { ok: false, error: "That pattern isn't in the library." };
+  const images = await supabase.from("assets").select("storage_path").eq("pattern_id", patternId);
+  fail("read images", images.error);
+  const { data, error } = await supabase.from("patterns").delete().eq("id", patternId).select("id");
+  fail("delete the pattern", error);
+  if (!data?.length) return { ok: false, error: "That pattern isn't in the library." };
+  // The pattern is gone; what follows is tidying up, so trouble with it isn't a failed delete.
+  const paths = ((images.data ?? []) as { storage_path: string }[]).map((a) => a.storage_path);
+  if (paths.length) await supabase.storage.from(BUCKET).remove(paths);
+  await supabase
+    .from("review_items")
+    .update({ status: "dismissed", resolved_at: new Date().toISOString() })
+    .eq("record_kind", "pattern")
+    .eq("record_id", patternId)
+    .eq("status", "open");
+  return { ok: true };
+}

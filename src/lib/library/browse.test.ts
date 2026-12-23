@@ -15,6 +15,8 @@ const entry = (over: Partial<BrowseEntry>): BrowseEntry => ({
   firstAcquired: null,
   createdAt: "2026-12-01T00:00:00Z",
   favorite: false,
+  rating: null,
+  makeAgain: null,
   coverId: null,
   lineDrawingId: null,
   ...over,
@@ -87,5 +89,45 @@ describe("library browsing", () => {
       ["Sewing", "/patterns?q=jeans&sort=designer"],
     ]);
     expect(clearFiltersHref(s)).toBe("/patterns?sort=designer");
+  });
+
+  describe("by the owner's rating", () => {
+    const rated = [
+      entry({ name: "Best", rating: 5, makeAgain: "yes" }),
+      entry({ name: "Good", rating: 4.5, makeAgain: "maybe" }),
+      entry({ name: "Poor", rating: 1.5, makeAgain: "no" }),
+      entry({ name: "Another", makeAgain: "yes" }),
+      entry({ name: "Blank" }),
+    ];
+    const names = (change: Partial<typeof DEFAULT_STATE>) => browse(rated, { ...DEFAULT_STATE, ...change }).shown.map((e) => e.name);
+
+    it("filters by stars and up, rated, unrated and make again", () => {
+      expect(names({ rating: "5" })).toEqual(["Best"]);
+      expect(names({ rating: "4" })).toEqual(["Best", "Good"]);
+      expect(names({ rating: "rated" })).toEqual(["Best", "Good", "Poor"]);
+      expect(names({ rating: "unrated" })).toEqual(["Another", "Blank"]);
+      expect(names({ again: "yes" })).toEqual(["Another", "Best"]);
+      expect(names({ again: "yes", rating: "rated" })).toEqual(["Best"]);
+    });
+
+    it("sorts unrated patterns last by rating, first when asked, and by make again", () => {
+      expect(names({ sort: "rating" })).toEqual(["Best", "Good", "Poor", "Another", "Blank"]);
+      expect(names({ sort: "unrated" })).toEqual(["Another", "Blank", "Best", "Good", "Poor"]);
+      expect(names({ sort: "again" })).toEqual(["Another", "Best", "Good", "Poor", "Blank"]);
+    });
+
+    it("counts each choice, and keeps the one that's on even with nothing in it", () => {
+      const facets = browse(rated, DEFAULT_STATE).facets;
+      expect(facets.rating.map((f) => [f.value, f.count])).toEqual([["rated", 3], ["5", 1], ["4", 2], ["3", 2], ["2", 2], ["unrated", 2]]);
+      expect(facets.again.map((f) => [f.value, f.count])).toEqual([["yes", 2], ["maybe", 1], ["no", 1]]);
+      expect(browse(rated, { ...DEFAULT_STATE, q: "blank", rating: "5" }).facets.rating.map((f) => [f.value, f.count])).toEqual([["5", 0], ["unrated", 1]]);
+    });
+
+    it("keeps the choices in the link, and ignores made-up ones", () => {
+      const s = parseBrowse({ rating: "4", again: "yes", sort: "rating" });
+      expect(browseHref(s)).toBe("/patterns?rating=4&again=yes&sort=rating");
+      expect(activeFilters(s).map((f) => f.label)).toEqual(["4 stars and up", "Would make again"]);
+      expect(parseBrowse({ rating: "9", again: "perhaps" })).toMatchObject({ rating: null, again: null });
+    });
   });
 });

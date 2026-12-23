@@ -10,11 +10,11 @@ import { Button } from "@/ui/Button";
 import { shrinkUpload } from "@/ui/shrinkUpload";
 import { TextField } from "@/ui/TextField";
 import { acceptInstallments, deleteSeries, lookUpInstallments, lookUpSeries, removeCover, saveSeries, uploadCover } from "../actions";
-import { Confirm } from "../_ui/Confirm";
+import { Confirm } from "@/ui/Confirm";
 import { Check, Field, FormError, Select, Tags, TextArea } from "../_ui/fields";
 import forms from "../_ui/forms.module.css";
-import { Sheet } from "../_ui/Sheet";
-import { useAct } from "../_ui/useAct";
+import { Sheet } from "@/ui/Sheet";
+import { useAct } from "@/ui/useAct";
 import styles from "./series.module.css";
 
 export function SeriesButton({ series, children }: { series?: Series; children: ReactNode }) {

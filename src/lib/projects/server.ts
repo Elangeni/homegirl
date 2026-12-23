@@ -26,22 +26,10 @@ export async function readArchived(): Promise<Project[]> {
   return supabase ? listProjects(supabase, { archived: true }) : [];
 }
 
-export async function readProject(id: string): Promise<{ project: Project | null; patterns: { id: string; name: string; designer: string }[] }> {
+export async function readProject(id: string): Promise<Project | null> {
   await requireOwner();
   const supabase = await createSupabaseServerClient();
-  if (!supabase) return { project: null, patterns: [] };
-  const [project, patterns] = await Promise.all([
-    getProject(supabase, id),
-    supabase.from("patterns").select("id, name, designers(name)").order("name"),
-  ]);
-  return {
-    project,
-    patterns: ((patterns.data ?? []) as unknown as { id: string; name: string; designers: { name: string } | null }[]).map((p) => ({
-      id: p.id,
-      name: p.name,
-      designer: p.designers?.name ?? "",
-    })),
-  };
+  return supabase ? getProject(supabase, id) : null;
 }
 
 /** Windows, and the projects not in any of them (the backlog, plus finished ones). */

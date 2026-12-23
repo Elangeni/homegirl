@@ -8,8 +8,8 @@ import { TextField } from "@/ui/TextField";
 import { saveRecord } from "../actions";
 import { Check, FormError, Select, num } from "../_ui/fields";
 import forms from "../_ui/forms.module.css";
-import { Sheet } from "../_ui/Sheet";
-import { useAct } from "../_ui/useAct";
+import { Sheet } from "@/ui/Sheet";
+import { useAct } from "@/ui/useAct";
 
 export function NewSubscription() {
   const [open, setOpen] = useState(false);

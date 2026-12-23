@@ -5,11 +5,11 @@ import type { RecordKind } from "@/lib/bookshelf/write";
 import { Button } from "@/ui/Button";
 import { TextField } from "@/ui/TextField";
 import { deleteRecord, saveRecord } from "../actions";
-import { Confirm } from "./Confirm";
+import { Confirm } from "@/ui/Confirm";
 import { Check, FormError, PartialDate, Select, TextArea, num } from "./fields";
 import styles from "./forms.module.css";
-import { Sheet } from "./Sheet";
-import { useAct } from "./useAct";
+import { Sheet } from "@/ui/Sheet";
+import { useAct } from "@/ui/useAct";
 
 export type Values = Record<string, string | number | boolean | null | undefined>;
 export type RecordField = {

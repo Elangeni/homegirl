@@ -1,7 +1,10 @@
 import "server-only";
 import { requireOwner } from "../auth";
 import { createSupabaseServerClient } from "../supabase/server";
+import { listPatternProjects, type PatternProject } from "../projects/patterns";
 import type { Craft } from "./fields";
+import type { PatternReview } from "./review-model";
+import { REVIEW_COLUMNS, toReview, type ReviewRow } from "./reviews";
 
 export type Origin = "source" | "inferred" | "manual";
 
@@ -25,6 +28,10 @@ export type PatternDetail = {
   }[];
   resources: { id: string; kind: string; title: string | null; location: string | null }[];
   openReviewItems: number;
+  /** What the owner thinks of it; every part may be null. */
+  review: PatternReview;
+  /** Every project that uses this pattern, archived ones included. */
+  projects: PatternProject[];
 };
 
 type Row = {
@@ -45,6 +52,7 @@ type Row = {
     } | null;
   }[];
   resources: { id: string; kind: string; title: string | null; location: string | null }[];
+  pattern_reviews: ReviewRow | ReviewRow[] | null;
 } & Record<string, unknown>;
 
 const VALUE_COLUMNS = [
@@ -82,17 +90,18 @@ export async function getPattern(id: string): Promise<PatternDetail | null> {
   if (!UUID.test(id)) return null;
   const supabase = await createSupabaseServerClient();
   if (!supabase) return null;
-  const [{ data, error }, review] = await Promise.all([
+  const [{ data, error }, review, projects] = await Promise.all([
     supabase
       .from("patterns")
       .select(
         `id, ${VALUE_COLUMNS.join(", ")}, designers(name), field_values(field, origin), assets(id, role, created_at),
          copies(format, acquisitions(id, title_as_bought, acquired_on, method, collection, sources(kind, reference))),
-         resources(id, kind, title, location)`,
+         resources(id, kind, title, location), pattern_reviews(${REVIEW_COLUMNS})`,
       )
       .eq("id", id)
       .maybeSingle(),
     supabase.from("review_items").select("id", { count: "exact", head: true }).eq("record_id", id).eq("status", "open"),
+    listPatternProjects(supabase, id),
   ]);
   if (error) throw new Error(`Couldn't read the pattern: ${error.message}`);
   if (!data) return null;
@@ -130,6 +139,8 @@ export async function getPattern(id: string): Promise<PatternDetail | null> {
     acquisitions: [...byAcquisition.values()].sort((a, b) => (a.acquiredOn ?? "").localeCompare(b.acquiredOn ?? "")),
     resources: row.resources,
     openReviewItems: review.count ?? 0,
+    review: toReview(row.pattern_reviews),
+    projects,
   };
 }
 

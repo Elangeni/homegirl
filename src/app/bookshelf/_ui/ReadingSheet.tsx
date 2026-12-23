@@ -5,12 +5,12 @@ import { ACCESS_KINDS, DNF_FEELINGS, FORMATS, REVISITS, localToday, type Reading
 import { Button } from "@/ui/Button";
 import { TextField } from "@/ui/TextField";
 import { deleteReading, readingChoices, saveReading, type ReadingChoices } from "../actions";
-import { Confirm } from "./Confirm";
+import { Confirm } from "@/ui/Confirm";
 import { FormError, PartialDate, Radios, Select, Tags, TextArea, num } from "./fields";
 import styles from "./forms.module.css";
-import { Sheet } from "./Sheet";
-import { StarInput } from "./Stars";
-import { useAct } from "./useAct";
+import { Sheet } from "@/ui/Sheet";
+import { StarInput } from "@/ui/StarInput";
+import { useAct } from "@/ui/useAct";
 
 const STATUS: { value: ReadingStatus; label: string }[] = [
   { value: "reading", label: "Reading" },

@@ -8,8 +8,8 @@ import { Button } from "@/ui/Button";
 import { addCover, drawCovers, markCover, revealCover } from "../actions";
 import { Check, FormError, Radios, Select } from "../_ui/fields";
 import forms from "../_ui/forms.module.css";
-import { Sheet } from "../_ui/Sheet";
-import { useAct } from "../_ui/useAct";
+import { Sheet } from "@/ui/Sheet";
+import { useAct } from "@/ui/useAct";
 import styles from "./discover.module.css";
 
 type Mode = "shelf" | "new";

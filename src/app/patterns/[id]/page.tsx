@@ -5,12 +5,17 @@ import { Suspense, type ReactNode } from "react";
 import { fieldsFor } from "@/lib/library/fields";
 import { garmentArtFor } from "@/lib/library/garment-art";
 import { getPattern, listEditChoices, type PatternDetail } from "@/lib/library/pattern";
+import { patternUsage } from "@/lib/projects/patterns";
 import { Eyebrow } from "@/ui/Eyebrow";
+import { LocalDate } from "@/ui/LocalDate";
 import { PageContent } from "@/ui/PageContent";
 import { PageHeader } from "@/ui/PageHeader";
 import { SystemBar } from "@/ui/SystemBar";
+import { DeletePattern } from "./DeletePattern";
 import { FieldEditor } from "./FieldEditor";
 import { ImageEditor } from "./ImageEditor";
+import { ReviewSection } from "./ReviewSection";
+import { StartProject } from "./StartProject";
 import styles from "./detail.module.css";
 
 export const metadata: Metadata = { title: "Pattern" };
@@ -98,6 +103,69 @@ function Resources({ items }: { items: PatternDetail["resources"] }) {
   );
 }
 
+/** Every project made from this pattern. Its notes are that project's own, not the pattern's. */
+function Usage({ pattern, name }: { pattern: PatternDetail; name: string }) {
+  const { made, groups } = patternUsage(pattern.projects);
+  return (
+    <>
+      <p className={styles.value}>
+        {!pattern.projects.length ? "Nothing made from this yet." : made ? `Made ${made === 1 ? "once" : made === 2 ? "twice" : `${made} times`}.` : "Not finished one yet."}
+      </p>
+      {groups.map((g) => (
+        <div key={g.label} className={styles.resourceGroup}>
+          <h3 className={styles.itemTitle}>
+            {g.label} ({g.projects.length})
+          </h3>
+          <ul className={styles.plainList}>
+            {g.projects.map((p) => (
+              <li key={p.id} className={styles.make}>
+                {p.imagePath ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    className={styles.makePhoto}
+                    src={`/projects/image/${p.id}?v=${encodeURIComponent(p.imagePath.split("/").pop() ?? "")}`}
+                    alt={`Photo of ${p.name}`}
+                    loading="lazy"
+                  />
+                ) : null}
+                <div className={styles.makeText}>
+                  <Link href={`/projects/${p.id}`} className={styles.makeName}>
+                    {p.name}
+                  </Link>
+                  {p.completedAt || p.archived ? (
+                    <p className={styles.itemMeta}>
+                      {p.completedAt ? (
+                        <>
+                          Finished <LocalDate iso={p.completedAt} />
+                        </>
+                      ) : null}
+                      {p.completedAt && p.archived ? " · " : ""}
+                      {p.archived ? "Archived" : ""}
+                    </p>
+                  ) : null}
+                  {p.alterations ? (
+                    <p className={styles.makeNote}>
+                      <strong>Alterations:</strong> {p.alterations}
+                    </p>
+                  ) : null}
+                  {p.notes ? (
+                    <p className={styles.makeNote}>
+                      <strong>Notes:</strong> {p.notes}
+                    </p>
+                  ) : null}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      <div className={styles.editActions}>
+        <StartProject pattern={{ id: pattern.id, name, craft: pattern.craft }} again={pattern.projects.length > 0} />
+      </div>
+    </>
+  );
+}
+
 async function Detail({ params }: { params: PageProps<"/patterns/[id]">["params"] }) {
   const { id } = await params;
   const [pattern, choices] = await Promise.all([getPattern(id), listEditChoices()]);
@@ -136,6 +204,18 @@ async function Detail({ params }: { params: PageProps<"/patterns/[id]">["params"
           />
         </div>
         <div className={styles.main}>
+          <section aria-labelledby="rating-heading" className={styles.section}>
+            <Eyebrow as="h2" tone="action">
+              <span id="rating-heading">Your rating</span>
+            </Eyebrow>
+            <ReviewSection patternId={pattern.id} review={pattern.review} />
+          </section>
+          <section aria-labelledby="projects-heading" className={styles.section}>
+            <Eyebrow as="h2" tone="action">
+              <span id="projects-heading">Your projects</span>
+            </Eyebrow>
+            <Usage pattern={pattern} name={name} />
+          </section>
           <section aria-labelledby="details-heading">
             <Eyebrow as="h2" tone="action">
               <span id="details-heading">Details</span>
@@ -176,6 +256,7 @@ async function Detail({ params }: { params: PageProps<"/patterns/[id]">["params"
             </Eyebrow>
             <Resources items={pattern.resources} />
           </section>
+          <DeletePattern patternId={pattern.id} name={name} projects={pattern.projects.length} />
         </div>
       </div>
     </>

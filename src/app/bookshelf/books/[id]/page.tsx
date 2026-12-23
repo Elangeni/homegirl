@@ -14,7 +14,7 @@ import { DeleteBook } from "../../_ui/DeleteBook";
 import { ClaimHold, LoanActions } from "../../_ui/Loans";
 import { Loading, Section } from "../../_ui/Page";
 import { AccessButton, HoldButton, QuoteButton } from "../../_ui/records";
-import { Rating } from "../../_ui/StarRow";
+import { Rating } from "@/ui/StarRow";
 import { StatusMenu } from "../../_ui/StatusMenu";
 import styles from "./book.module.css";
 import { EditReading, RefreshDetails, TbrToggle } from "./BookTools";

@@ -10,10 +10,10 @@ import { Cover } from "../_ui/Cover";
 import { FormError } from "../_ui/fields";
 import { Filters } from "../_ui/Filters";
 import forms from "../_ui/forms.module.css";
-import { Sheet } from "../_ui/Sheet";
+import { Sheet } from "@/ui/Sheet";
 import { Shelf } from "../_ui/Shelf";
 import { StatusMenu } from "../_ui/StatusMenu";
-import { useAct } from "../_ui/useAct";
+import { useAct } from "@/ui/useAct";
 import styles from "./tbr.module.css";
 
 type TbrBook = ShelfBook & { available: boolean; held: boolean };

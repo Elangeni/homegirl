@@ -1,16 +1,16 @@
 "use client";
 
 import { useCallback, useState, useTransition } from "react";
-import type { Result } from "@/lib/bookshelf/write";
+import type { Outcome } from "@/lib/outcome";
 
 /** Runs a server action: whether it's working, what went wrong, and what to do when it worked. */
 export function useAct() {
   const [busy, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const run = useCallback(<T,>(work: () => Promise<Result<T>>, done?: (value: T) => void) => {
+  const run = useCallback(<T,>(work: () => Promise<Outcome<T>>, done?: (value: T) => void) => {
     setError(null);
     start(async () => {
-      let result: Result<T>;
+      let result: Outcome<T>;
       try {
         result = await work();
       } catch {

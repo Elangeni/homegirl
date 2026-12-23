@@ -7,7 +7,7 @@ import { changeState, setTbr } from "../actions";
 import { FormError } from "./fields";
 import styles from "./forms.module.css";
 import { ReadingSheet } from "./ReadingSheet";
-import { useAct } from "./useAct";
+import { useAct } from "@/ui/useAct";
 
 export type StatusBook = { id: string; title: string; tbr: number | null; readings: Reading[] };
 

@@ -8,8 +8,8 @@ import { TextField } from "@/ui/TextField";
 import { claimHold, returnLoan, renewLoan } from "../actions";
 import { FormError } from "./fields";
 import forms from "./forms.module.css";
-import { Sheet } from "./Sheet";
-import { useAct } from "./useAct";
+import { Sheet } from "@/ui/Sheet";
+import { useAct } from "@/ui/useAct";
 
 const later = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 

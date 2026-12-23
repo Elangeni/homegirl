@@ -2,12 +2,13 @@
 
 import { useId, useOptimistic, useState, useTransition } from "react";
 import type { Commitment, CommitmentWindow } from "@/lib/projects/commitments";
-import { STATUSES } from "@/lib/projects/model";
+import { canUsePatterns, STATUSES } from "@/lib/projects/model";
 import { moveItem } from "@/lib/projects/xp";
 import { Button } from "@/ui/Button";
 import { celebrate } from "@/ui/Celebration";
 import { Eyebrow } from "@/ui/Eyebrow";
 import { addToOpenWindow, changeCommitmentXp, moveToBacklog, reorderProjects, swapProject, wrapUpWindow, type FormState } from "../actions";
+import { ProjectPatterns } from "../ProjectPatterns";
 import type { PickableProject } from "./ProjectPicker";
 import { Problem } from "./WindowDetails";
 import styles from "./windows.module.css";
@@ -174,13 +175,16 @@ export function WindowEditor({ window: w, backlog }: { window: CommitmentWindow;
                     ↓
                   </button>
                 </span>
-                <span className={styles.commitmentText}>
+                <div className={styles.commitmentText}>
                   <span className={styles.commitmentName}>{c.project.name}</span>
                   <span className={styles.muted}>
                     {STATUS[c.project.status]}
                     {c.project.archived ? " · Archived" : ""}
                   </span>
-                </span>
+                  {canUsePatterns(c.project.craft) || c.project.patterns.length ? (
+                    <ProjectPatterns compact project={c.project} patterns={c.project.patterns} />
+                  ) : null}
+                </div>
                 {c.earned ? (
                   <span className={styles.done}>✦ {c.xp} XP earned</span>
                 ) : (

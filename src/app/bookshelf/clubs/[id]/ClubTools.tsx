@@ -2,10 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { archiveClub, deleteRecord, setCurrentSelection, setSelectionState } from "../../actions";
-import { Confirm } from "../../_ui/Confirm";
+import { Confirm } from "@/ui/Confirm";
 import { FormError } from "../../_ui/fields";
 import forms from "../../_ui/forms.module.css";
-import { useAct } from "../../_ui/useAct";
+import { useAct } from "@/ui/useAct";
 
 export function SelectionActions({ id, title, state }: { id: string; title: string; state: "upcoming" | "current" | "past" }) {
   const { busy, error, run } = useAct();

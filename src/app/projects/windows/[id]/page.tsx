@@ -9,6 +9,9 @@ import { Eyebrow } from "@/ui/Eyebrow";
 import { PageContent } from "@/ui/PageContent";
 import { PageHeader } from "@/ui/PageHeader";
 import { SystemBar } from "@/ui/SystemBar";
+import { canUsePatterns } from "@/lib/projects/model";
+import { PatternAsks } from "../../PatternAsk";
+import { ProjectPatterns } from "../../ProjectPatterns";
 import { StatusSelect } from "../../StatusSelect";
 import { pickable } from "../pick";
 import { WindowExtras, WindowName } from "../WindowDetails";
@@ -48,12 +51,15 @@ async function Detail({ params }: { params: PageProps<"/projects/windows/[id]">[
         <ul className={styles.commitments}>
           {w.commitments.map((c) => (
             <li key={c.id} className={styles.commitment}>
-              <span className={styles.commitmentText}>
+              <div className={styles.commitmentText}>
                 <Link href={`/projects/${c.project.id}`} className={styles.commitmentName}>
                   {c.project.name}
                 </Link>
                 {c.project.archived ? <span className={styles.muted}>Archived</span> : null}
-              </span>
+                {canUsePatterns(c.project.craft) || c.project.patterns.length ? (
+                  <ProjectPatterns compact project={c.project} patterns={c.project.patterns} />
+                ) : null}
+              </div>
               <span className={styles.actions}>
                 <span className={styles.done}>✦ {c.xp} XP earned</span>
                 {!c.project.archived ? <StatusSelect projectId={c.project.id} status={c.project.status} name={c.project.name} /> : null}
@@ -78,6 +84,7 @@ export default function WindowPage(props: PageProps<"/projects/windows/[id]">) {
           <Detail params={props.params} />
         </Suspense>
       </PageContent>
+      <PatternAsks />
     </>
   );
 }

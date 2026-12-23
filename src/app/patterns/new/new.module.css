@@ -90,3 +90,14 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+
+.linkButton {
+  padding: 0;
+  background: none;
+  border: 0;
+  font: inherit;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
