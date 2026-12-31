@@ -13,6 +13,8 @@ import { readXlsx, type Sheet } from "@/lib/bookshelf/import/xlsx";
 import type { BookState } from "@/lib/bookshelf/model";
 import { MatchSchema, bookDetails, fetchCover, searchBooks, searchSeries, seriesInstallments, type Details, type Match, type SeriesCandidate } from "@/lib/bookshelf/providers";
 import { asOwner } from "@/lib/bookshelf/server";
+import { SheetError, accountFromEnv, parseSheetLink, readSpreadsheet } from "@/lib/bookshelf/sheet/google";
+import { saveSheetSync, stopSheetSync, syncSheet, type SheetChoice, type SyncReport } from "@/lib/bookshelf/sheet/sync";
 import { SHELF_PREFS_KEY, SORTS, type ShelfPrefs } from "@/lib/bookshelf/browse";
 import { acceptSuggestions, seriesSuggestions, type Suggestion } from "@/lib/bookshelf/suggestions";
 import { removeFeedback, saveFeedback, synthesisCap, synthesisFromEnv, synthesize } from "@/lib/bookshelf/synthesis";
@@ -206,6 +208,41 @@ export async function readImportFile(form: FormData): Promise<Result<ReadFile>> 
 }
 export async function importRows(batch: ImportBatch): Promise<Result<RowOutcome[]>> {
   return change((s) => runImport(s, batch));
+}
+
+// --- Google Sheet sync --------------------------------------------------------------
+
+export type ReadSheet = ReadFile & { spreadsheetId: string; title: string; tabIds: number[] };
+
+/** Opens the owner's sheet so its columns can be matched. Saves nothing. */
+export async function readGoogleSheet(link: string): Promise<Result<ReadSheet>> {
+  return asOwner(async (s) => {
+    const account = accountFromEnv();
+    if (!account) return bad("Homegirl’s Google key isn’t set up yet.");
+    const spreadsheetId = parseSheetLink(String(link));
+    if (!spreadsheetId) return bad("Paste the whole link from your browser’s address bar. It starts with https://docs.google.com/spreadsheets/");
+    try {
+      const { title, tabs } = await readSpreadsheet(account, spreadsheetId);
+      const full = tabs.filter((t) => t.rows.length);
+      if (!full.length) return bad("There are no rows in that sheet.");
+      return ok({ spreadsheetId, title, tabIds: full.map((t) => t.tabId), sheets: full.map(({ name, rows }) => ({ name, rows })), ...(await importContext(s)) });
+    } catch (error) {
+      if (error instanceof SheetError) return bad(error.message);
+      throw error;
+    }
+  });
+}
+export async function chooseSheet(choice: SheetChoice): Promise<Result> {
+  return change((s, ownerId) => saveSheetSync(s, ownerId, choice));
+}
+/** Works for under a minute at a time; "partial" means call again to carry on. */
+export async function syncNow(): Promise<Result<{ status: "done" | "partial"; report: SyncReport } | null>> {
+  const result = await asOwner((s, ownerId) => syncSheet(s, ownerId, { budgetMs: 40_000 }));
+  refresh();
+  return result;
+}
+export async function stopSync(): Promise<Result> {
+  return change((s, ownerId) => stopSheetSync(s, ownerId));
 }
 
 // --- Fingerprint ----------------------------------------------------------------------

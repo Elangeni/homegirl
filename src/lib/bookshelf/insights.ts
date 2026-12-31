@@ -154,3 +154,41 @@ export function readingYears(books: ShelfBook[]): string[] {
 
 export const percent = (n: number | null) => (n === null ? "—" : `${Math.round(n * 100)}%`);
 export const stars = (n: number | null) => (n === null ? "—" : n.toFixed(2).replace(/0$/, ""));
+
+const BANDS: [label: string, from: number, to: number][] = [
+  ["4.5–5", 4.5, 5],
+  ["3.5–4", 3.5, 4],
+  ["2.5–3", 2.5, 3],
+  ["1.5–2", 1.5, 2],
+  ["0.5–1", 0.5, 1],
+];
+
+/**
+ * A year on one screen, laid out like the overview page of the owner's own tracker. Books
+ * open now count toward the total. Before anything is recorded in a new year, it shows the
+ * latest year that has something.
+ */
+export function overview(books: ShelfBook[], thisYear: string) {
+  const year = readingYears(books).find((y) => y <= thisYear) ?? thisYear;
+  const stats = insights(books, { kind: "year", year });
+  const open = year === thisYear ? allReads(books).filter((r) => r.reading.status === "reading" || r.reading.status === "paused").length : 0;
+  const count = (from: number, to: number) => stats.distribution.filter((d) => d.value >= from && d.value <= to).reduce((n, d) => n + d.count, 0);
+  return {
+    year,
+    total: stats.ended.length + open,
+    finished: stats.finished,
+    open,
+    dnf: stats.dnf,
+    average: stats.average,
+    rated: stats.rated,
+    completion: stats.completion,
+    /** Most books, finished or not; ties in alphabetical order. */
+    subgenres: stats.subgenres
+      .map((g) => ({ name: g.name, count: g.finished + g.dnf }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+      .slice(0, 3),
+    bands: BANDS.map(([label, from, to]) => ({ label, count: count(from, to) })),
+    topGenre: highestRated(stats.genres)[0] ?? null,
+    fiveStar: stats.rated ? count(5, 5) / stats.rated : null,
+  };
+}

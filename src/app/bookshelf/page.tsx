@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
-import { insights, percent, stars } from "@/lib/bookshelf/insights";
+import { overview, percent, stars } from "@/lib/bookshelf/insights";
 import { dateSpan, formatDate, formatTime, latestRating, openReading, relativeDay, sortReadings, type ShelfBook } from "@/lib/bookshelf/model";
 import { sortBooks } from "@/lib/bookshelf/browse";
 import { activeSeries, viewSeries } from "@/lib/bookshelf/series";
@@ -20,6 +20,71 @@ function progress(b: ShelfBook): string {
   const r = openReading(b);
   const where = r?.progress == null ? "" : r.progressUnit === "percent" ? `${r.progress}% in` : `Page ${r.progress}`;
   return [r?.status === "paused" ? "Paused" : "", where, r?.startedOn ? `Since ${formatDate(r.startedOn, { short: true })}` : ""].filter(Boolean).join(" · ");
+}
+
+/** Name, bar and number. The bar only repeats the number, so it's hidden from screen readers. */
+function Tally({ title, rows }: { title: string; rows: { label: string; count: number }[] }) {
+  const max = Math.max(1, ...rows.map((r) => r.count));
+  return (
+    <div>
+      <h3 className={styles.tallyTitle}>{title}</h3>
+      <dl className={styles.tally}>
+        {rows.map((r) => (
+          <div key={r.label}>
+            <dt>{r.label}</dt>
+            <dd>
+              <span className={styles.track} aria-hidden="true">
+                <i style={{ width: `${(r.count / max) * 100}%` }} />
+              </span>
+              {r.count}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+/** The year at a glance, after the overview page of the owner's own tracker. */
+function Glance({ of: g }: { of: ReturnType<typeof overview> }) {
+  const facts: [string, string][] = [
+    ["Finished once begun", percent(g.completion)],
+    ["Top rated genre", g.topGenre ? `${g.topGenre.name}, ${stars(g.topGenre.average)}` : "Too few ratings to say"],
+    ["Rated five stars", percent(g.fiveStar)],
+  ];
+  return (
+    <Section title={`${g.year} at a glance`} link={{ href: `/bookshelf/insights?year=${g.year}`, label: "Insights" }}>
+      <dl className={styles.stats}>
+        {[
+          [g.total, g.total === 1 ? "book" : "books"],
+          [g.finished, "finished"],
+          [g.open, "reading"],
+          [g.dnf, "put down"],
+          [stars(g.average), "average rating"],
+        ].map(([value, label]) => (
+          <div key={label}>
+            <dd>{value}</dd>
+            <dt>{label}</dt>
+          </div>
+        ))}
+      </dl>
+      <div className={styles.tallies}>
+        {g.subgenres.length ? <Tally title="Top subgenres" rows={g.subgenres.map((s) => ({ label: s.name, count: s.count }))} /> : null}
+        {g.rated ? <Tally title="Ratings" rows={g.bands.map((b) => ({ label: `${b.label} ★`, count: b.count }))} /> : null}
+        <div>
+          <h3 className={styles.tallyTitle}>What stands out</h3>
+          <dl className={styles.facts}>
+            {facts.map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </div>
+    </Section>
+  );
 }
 
 async function Overview() {
@@ -75,8 +140,7 @@ async function Overview() {
   ].sort((a, b) => a.on.localeCompare(b.on));
   const picks = clubs.filter((c) => !c.archived).flatMap((c) => c.selections.filter((s) => s.state === "current" && byId.has(s.bookId)).map((s) => ({ club: c, book: byId.get(s.bookId)! })));
 
-  const year = today.slice(0, 4);
-  const now = insights(books, { kind: "year", year });
+  const glance = overview(books, today.slice(0, 4));
 
   return (
     <>
@@ -105,6 +169,8 @@ async function Overview() {
           <p className={styles.quiet}>Between books. {next.length ? "Something below might be next." : <Link href="/bookshelf/discover">Pick one by its cover</Link>}</p>
         )}
       </Section>
+
+      {glance.total ? <Glance of={glance} /> : null}
 
       {coming.length || picks.length ? (
         <Section title="Coming up" link={{ href: "/bookshelf/borrowing", label: "Borrowing" }}>
@@ -172,27 +238,6 @@ async function Overview() {
           <Shelf label="Recently finished" books={finished.map(({ book, reading: r }) => ({ ...book, rating: r.rating ?? latestRating(book), note: formatDate(r.endedOn, { short: true }) }))} />
         </Section>
       ) : null}
-
-      <Section title={`${year} so far`} link={{ href: `/bookshelf/insights?year=${year}`, label: "Insights" }}>
-        <dl className={styles.stats}>
-          <div>
-            <dd>{now.finished}</dd>
-            <dt>finished</dt>
-          </div>
-          <div>
-            <dd>{now.dnf}</dd>
-            <dt>put down</dt>
-          </div>
-          <div>
-            <dd>{percent(now.completion)}</dd>
-            <dt>finished once begun</dt>
-          </div>
-          <div>
-            <dd>{stars(now.average)}</dd>
-            <dt>average of {now.rated === 1 ? "1 rating" : `${now.rated} ratings`}</dt>
-          </div>
-        </dl>
-      </Section>
     </>
   );
 }

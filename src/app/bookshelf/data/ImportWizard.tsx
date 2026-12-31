@@ -17,7 +17,7 @@ import {
   type Target,
 } from "@/lib/bookshelf/import/plan";
 import type { RowOutcome } from "@/lib/bookshelf/import/run";
-import { formatDate } from "@/lib/bookshelf/model";
+import { formatDate, isYear } from "@/lib/bookshelf/model";
 import { Button } from "@/ui/Button";
 import { TextField } from "@/ui/TextField";
 import { importRows, readImportFile, type ReadFile } from "../actions";
@@ -92,8 +92,24 @@ function likeliest(file: ReadFile): number {
   return scores.indexOf(Math.max(...scores));
 }
 
-function Mapping({ file, onRestart }: { file: ReadFile & { name: string }; onRestart: () => void }) {
-  const [setup, setSetup] = useState(() => setUp(file, likeliest(file)));
+/** Column settings chosen for a sheet that keeps syncing, by column name. */
+export type Chosen = { sheet: number; headerRow: number; columns: Record<string, Target> } & Omit<ImportOptions, "mapping">;
+type Syncing = { saved: Chosen | null; busy: boolean; error: string | null; onChoose: (chosen: Chosen) => void };
+
+function fromSaved(file: ReadFile, { sheet, headerRow, columns, ...options }: Chosen): Setup {
+  const rows = file.sheets[sheet].rows;
+  const names = columnNames(rows[headerRow - 1] ?? [], Math.max(0, ...rows.map((r) => r.length)));
+  return { sheet, headerRow: headerRow - 1, options: { ...options, mapping: names.map((n) => columns[n] ?? "ignore") } };
+}
+
+/** Matching columns and previewing, for a one-time import or (with sync) a sheet that's read every day. */
+export function Mapping({ file, onRestart, sync }: { file: ReadFile & { name: string }; onRestart: () => void; sync?: Syncing }) {
+  const begin = (sheet: number, headerRow?: number): Setup => {
+    const fresh = setUp(file, sheet, headerRow);
+    // A daily sync can catch a row half typed; it isn't finished until the sheet says so.
+    return sync ? { ...fresh, options: { ...fresh.options, defaultStatus: "shelf" } } : fresh;
+  };
+  const [setup, setSetup] = useState(() => (sync?.saved ? fromSaved(file, sync.saved) : begin(likeliest(file))));
   const [importing, setImporting] = useState(false);
   const { options } = setup;
   const setOptions = (part: Partial<ImportOptions>) => setSetup((s) => ({ ...s, options: { ...s.options, ...part } }));
@@ -116,11 +132,11 @@ function Mapping({ file, onRestart }: { file: ReadFile & { name: string }; onRes
       <p>
         <strong>{file.name}</strong>{" "}
         <button type="button" className={forms.textButton} onClick={onRestart}>
-          Choose a different file
+          {sync ? "Go back" : "Choose a different file"}
         </button>
       </p>
       <div className={styles.settings}>
-        {file.sheets.length > 1 ? <Select label="Sheet" options={file.sheets.map((s, i) => ({ value: String(i), label: `${s.name} (${s.rows.length} rows)` }))} value={String(setup.sheet)} onChange={(v) => setSetup(setUp(file, Number(v)))} /> : null}
+        {file.sheets.length > 1 ? <Select label="Sheet" options={file.sheets.map((s, i) => ({ value: String(i), label: `${s.name} (${s.rows.length} rows)` }))} value={String(setup.sheet)} onChange={(v) => setSetup(begin(Number(v)))} /> : null}
         <TextField
           label="Row with the column names"
           type="number"
@@ -129,10 +145,12 @@ function Mapping({ file, onRestart }: { file: ReadFile & { name: string }; onRes
           value={setup.headerRow + 1}
           onChange={(e) => {
             const n = Number(e.target.value);
-            if (Number.isInteger(n) && n >= 1 && n <= rows.length) setSetup(setUp(file, setup.sheet, n - 1));
+            if (Number.isInteger(n) && n >= 1 && n <= rows.length) setSetup(begin(setup.sheet, n - 1));
           }}
         />
       </div>
+
+      {sync && isYear(file.sheets[setup.sheet].name) ? <p>Every page named for a year will be synced with these settings, including new ones you add later. The other pages are left out. A book you finished or put down without a date is counted in its page’s year.</p> : null}
 
       <h3 className={styles.step}>What each column is</h3>
       <p className={styles.quiet}>These are guesses from your column names. Check them. Columns you don’t import are still kept, word for word, in the import record.</p>
@@ -216,13 +234,26 @@ function Mapping({ file, onRestart }: { file: ReadFile & { name: string }; onRes
       <h3 className={styles.step}>Preview</h3>
       {noTitle ? <p className={styles.quiet}>Choose the title column to see it.</p> : <Preview rows={plan.rows} />}
       <div className={forms.actions}>
-        <Button disabled={noTitle || twice.length > 0 || !saving} onClick={() => setImporting(true)}>
-          {saving ? `Import ${saving} row${saving === 1 ? "" : "s"}` : "Nothing to import"}
-        </Button>
+        {sync ? (
+          <Button
+            disabled={noTitle || twice.length > 0 || sync.busy}
+            onClick={() => {
+              const { mapping, ...rest } = options;
+              sync.onChoose({ ...rest, sheet: setup.sheet, headerRow: setup.headerRow + 1, columns: Object.fromEntries(names.flatMap((n, i) => (mapping[i] && mapping[i] !== "ignore" ? [[n, mapping[i]]] : []))) });
+            }}
+          >
+            {sync.busy ? "Saving…" : "Sync this sheet every day"}
+          </Button>
+        ) : (
+          <Button disabled={noTitle || twice.length > 0 || !saving} onClick={() => setImporting(true)}>
+            {saving ? `Import ${saving} row${saving === 1 ? "" : "s"}` : "Nothing to import"}
+          </Button>
+        )}
         <Button variant="quiet" onClick={onRestart}>
           Cancel
         </Button>
       </div>
+      {sync ? <FormError>{sync.error}</FormError> : null}
     </div>
   );
 }

@@ -187,6 +187,8 @@ export function isPartialDate(value: string): boolean {
   if (y < 1 || mo < 1 || mo > 12) return false;
   return d >= 1 && d <= new Date(Date.UTC(y, mo, 0)).getUTCDate();
 }
+/** "2026", as a sheet's page is named. */
+export const isYear = (name: string) => /^(19|20)\d{2}$/.test(name.trim());
 export const isDay = (value: unknown): value is string => typeof value === "string" && value.length === 10 && isPartialDate(value);
 
 /** The first and last day a partial date could mean. */

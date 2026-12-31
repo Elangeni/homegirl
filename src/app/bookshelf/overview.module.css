@@ -205,6 +205,65 @@
   color: var(--muted);
 }
 
+.tallies {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 30px 56px;
+  margin-top: 26px;
+}
+
+.tallyTitle {
+  margin-bottom: 8px;
+  font-weight: 600;
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.tally,
+.facts {
+  margin: 0;
+}
+
+.tally > div,
+.facts > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  min-height: 32px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.tally dd {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24px;
+  gap: 10px;
+  align-items: center;
+  margin: 0;
+  text-align: right;
+}
+
+.track {
+  height: 10px;
+}
+
+.track i {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--accent);
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
 @media (max-width: 640px) {
   .page {
     gap: 42px;

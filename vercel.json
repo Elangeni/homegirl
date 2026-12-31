@@ -4,6 +4,10 @@
     {
       "path": "/api/cron/nightly",
       "schedule": "0 10 * * *"
+    },
+    {
+      "path": "/api/cron/bookshelf",
+      "schedule": "30 9 * * *"
     }
   ]
 }

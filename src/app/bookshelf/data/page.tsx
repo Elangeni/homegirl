@@ -1,13 +1,18 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { readShelf } from "@/lib/bookshelf/server";
+import { readShelf, shelfClient } from "@/lib/bookshelf/server";
+import { accountFromEnv } from "@/lib/bookshelf/sheet/google";
+import { loadSheetSync } from "@/lib/bookshelf/sheet/sync";
 import { PageContent } from "@/ui/PageContent";
 import { Loading, Section, ShelfHeader } from "../_ui/Page";
 import styles from "./data.module.css";
 import { FillDetails } from "./FillDetails";
 import { ImportWizard } from "./ImportWizard";
+import { SheetSync } from "./SheetSync";
 
 export const metadata: Metadata = { title: "Import & export" };
+// Syncing works through a sheet a piece at a time; each piece is well under this.
+export const maxDuration = 120;
 
 const EXPORTS = [
   { what: "log", name: "Reading log", about: "One spreadsheet row for every time you read a book. Opens in Google Sheets." },
@@ -15,6 +20,11 @@ const EXPORTS = [
   { what: "csv", name: "Every table", about: "A zip with one CSV for each kind of record." },
   { what: "covers", name: "Cover images", about: "A zip of the covers stored here." },
 ];
+
+async function Sheet() {
+  const { supabase } = await shelfClient();
+  return <SheetSync shareWith={accountFromEnv()?.email ?? null} current={await loadSheetSync(supabase)} />;
+}
 
 async function Missing() {
   const books = await readShelf();
@@ -26,7 +36,12 @@ export default function DataPage() {
   return (
     <PageContent>
       <ShelfHeader title="Import & export" lede="Bring your reading history in, and take it with you whenever you like." />
-      <Section title="Bring in a spreadsheet">
+      <Section title="Your Google Sheet" id="sheet">
+        <Suspense fallback={<Loading books={1} />}>
+          <Sheet />
+        </Suspense>
+      </Section>
+      <Section title="Bring in a spreadsheet once">
         <ImportWizard />
       </Section>
       <Section title="Fill in missing details" id="details">

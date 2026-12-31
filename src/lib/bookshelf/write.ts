@@ -101,7 +101,7 @@ export function manualFields(input: Partial<BookInput>, before: Partial<Record<s
   return PROTECTED.filter((f) => f !== "cover" && f in input && (before ? !same(input[f as keyof BookInput], before[f]) : !isBlank(input[f as keyof BookInput])));
 }
 
-function bookPayload(input: Partial<BookInput>) {
+export function bookPayload(input: Partial<BookInput>) {
   const p: Record<string, unknown> = {};
   const put = (key: string, value: unknown) => value !== undefined && (p[key] = value);
   put("title", input.title);

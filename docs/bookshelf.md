@@ -13,13 +13,14 @@ A personal reading app inside Homegirl, at `/bookshelf`. This page is its plan, 
 | Borrowing, subscriptions, book clubs | Done |
 | Import and export | Done, tested with made-up files. **The owner's real tracker hasn't been seen** |
 | Insights, fingerprint, Claude's closer reading | Done. **The Claude call hasn't been made with a real key** |
+| Daily sync from the owner's Google Sheet, overview on the home page | Done, tested with the owner's real tracker locally. **Google's own API hasn't been called with a real key** |
 | Judge a book by its cover | Done |
 | Polish, phone and tablet, tests | Done |
 
 ## Where things are
 
 - `supabase/migrations/20261222100000_bookshelf.sql`: tables, functions, row-level security, `book-covers` bucket.
-- `src/lib/bookshelf/`: all logic. `model` (types, dates, matching), `data` (reads), `write` (validated writes), `browse`, `series`, `subscriptions`, `insights`, `fingerprint`, `synthesis` (Claude), `providers` (lookups), `enrich`, `discovery`, `suggestions`, `import/`, `export`, `server` (the signed-in client; everything goes through it).
+- `src/lib/bookshelf/`: all logic. `model` (types, dates, matching), `data` (reads), `write` (validated writes), `browse`, `series`, `subscriptions`, `insights`, `fingerprint`, `synthesis` (Claude), `providers` (lookups), `enrich`, `discovery`, `suggestions`, `import/`, `sheet/` (the Google Sheet sync), `export`, `server` (the signed-in client; everything goes through it).
 - `src/app/bookshelf/`: pages, `actions.ts`, shared pieces in `_ui/`. The stars, sheet, confirm button and `useAct` are in `src/ui/`, shared with the Pattern Library and Project Studio.
 - `src/app/_components/destinations.ts`: the list of Homegirl apps. The home screen and the switcher both read it, so a new app is one entry plus its own folder.
 - `[data-app="bookshelf"]` in `src/ui/tokens.css`: the app's colors and type, over Homegirl's tokens.
@@ -30,7 +31,7 @@ A personal reading app inside Homegirl, at `/bookshelf`. This page is its plan, 
 - **Dates can be partial** (`2024`, `2024-03`), because old reading history often is.
 - **The owner's edits win.** `books.manual_fields` lists what was set by hand, blanks included; a refresh skips those and never touches a title, author or anything personal.
 - **Lookups:** Open Library (no key, no cost). Google Books joins in only with `GOOGLE_BOOKS_API_KEY`. Series order and release dates come from Wikidata, offered one by one to accept. Answers are cached, requests are spaced out, and an outage leaves manual entry working.
-- **Nothing runs on its own.** No nightly job, no email, no notifications. Claude is only asked when the button is pressed.
+- **One thing runs on its own: the Google Sheet sync** (owner, December 2026), once a day, if a sheet is set up. Nothing else does: no email, no notifications. Claude is only asked when the button is pressed.
 - **No goals, streaks, XP or deadlines for reading.** The only dates shown are the library's and the clubs'.
 - **Book Counter stays separate.** It's still the tally the owner asked for and isn't fed by The Bookshelf.
 
@@ -50,6 +51,20 @@ The rules are written once, at the top of `src/lib/bookshelf/insights.ts`, and e
 ## Import
 
 `import/plan.ts` turns rows into a plan, with no database; `import/run.ts` saves it. Each row has a key made from its title, author and dates, so running a file again skips what's in. Every original cell is kept in `book_import_rows`, imported or not. Rows that can't be placed are listed, not guessed.
+
+## The Google Sheet sync
+
+The owner keeps their tracker in Google Sheets, so that's where reading gets written down, and The Bookshelf follows it. `/api/cron/bookshelf` runs daily; **Sync now** on Import & export does the same thing.
+
+- `sheet/google.ts` reads the sheet as a service account with view-only access. `sheet/merge.ts` holds the rules, with no database. `sheet/sync.ts` saves. Rows are read by the same `planImport` as a one-time import.
+- **Pages.** Set up from a page named for a year, it syncs every page named for a year, including later ones. Other pages, like the tracker's overview, are ignored.
+- **Which row is which.** A sheet has no ids, so a row is known by title and author, and rereads by their dates. Rows can be sorted, moved to another year or retitled. `book_sheet_rows` remembers which book and reading each became.
+- **Who wins.** It also remembers the value the sheet last gave (`base`). If the sheet changed and the detail here still matches `base`, the change comes over. If it was edited here, the edit stays and the row is listed. Books and readings deleted here stay deleted.
+- **Never deletes.** Rows that leave the sheet are only counted. A missing column stops that page, so it can't look like every cell was cleared. A cell that can't be read changes nothing.
+- **Dates.** A book finished or put down with no date gets its page's year ("2026"), so it counts in that year.
+- **Signing in.** The daily run signs in as the owner (`ownerJobClient`) and ends the session after, so row-level security applies as it does in the app.
+
+The home page's "at a glance" section (`overview()` in `insights.ts`) follows the overview page of the owner's tracker. It's worked out from the books here, not copied. Until a new year has something in it, it shows the last one.
 
 ## Working on it
 

@@ -7,7 +7,7 @@ import { ACCESS_KINDS, DNF_FEELINGS, FORMATS, REVISITS, STATES, labelOf, stateOf
 export const BOOKSHELF_TABLES = [
   "books", "authors", "book_authors", "book_terms", "book_term_links", "tbr_entries", "readings", "reading_term_links", "book_quotes",
   "series", "series_authors", "series_entries", "book_access", "book_holds", "reading_subscriptions", "subscription_prices",
-  "book_clubs", "club_selections", "club_meetings", "club_notes", "book_imports", "book_import_rows",
+  "book_clubs", "club_selections", "club_meetings", "club_notes", "book_imports", "book_import_rows", "book_sheets", "book_sheet_rows",
   "discovery_picks", "fingerprint_feedback", "reading_syntheses",
 ];
 
