@@ -161,7 +161,8 @@ export function readRating(value: string, scale: 5 | 10 | 100): { rating: number
   let of: number = scale;
   const filled = (s.match(/★|⭐|🌟/gu) ?? []).length;
   if (filled && !/\d/.test(s.replace(/½/g, ""))) {
-    n = filled + (/½|⯨|\.5/.test(s) ? 0.5 : 0);
+    // "½ ★" is half a star; "★½" is one and a half.
+    n = /^½\s*(?:★|⭐|🌟)$/u.test(s) ? 0.5 : filled + (/½|⯨|\.5/.test(s) ? 0.5 : 0);
     of = 5;
   } else {
     const m = /^(\d+(?:[.,]\d+)?)?\s*(½|1\/2)?\s*(?:(?:\/|out of)\s*(\d+))?\s*(?:stars?|★|⭐|%)?$/iu.exec(s);
@@ -232,6 +233,8 @@ export type PlannedRow = {
   reading: ReadingDraft | null;
   tbr: boolean;
   importKey: string;
+  /** Cells that had something in them that couldn't be read, so blank here doesn't mean blank there. */
+  unread: Target[];
 };
 
 export type Plan = { rows: PlannedRow[]; unknownStatuses: string[] };
@@ -246,6 +249,7 @@ export function planImport(header: string[], rows: { row: number; cells: string[
     const get = (t: Target) => cell(t).trim();
     const notes: string[] = [];
     const problems: string[] = [];
+    const unread: Target[] = [];
     const raw = Object.fromEntries(cells.map((c, i) => [names[i], c] as const).filter(([, c]) => c !== ""));
 
     const title = get("title").replace(/\s+/g, " ");
@@ -256,6 +260,7 @@ export function planImport(header: string[], rows: { row: number; cells: string[
       const v = get(t);
       if (!v || /^(n\/?a|-+|—|\?+|unknown|tbd)$/i.test(v)) return null;
       const d = readDate(v, options.dateOrder);
+      if (!d) unread.push(t);
       if (!d) notes.push(`${label} “${v}” isn’t a date I can read, so it’s left blank.`);
       return d;
     };
@@ -264,8 +269,10 @@ export function planImport(header: string[], rows: { row: number; cells: string[
     if (startsAfterEnd(started, ended)) {
       notes.push(`Started (${started}) after it finished (${ended}), so the start date is left blank.`);
       started = null;
+      unread.push("started");
     }
     const r = readRating(get("rating"), options.ratingScale);
+    if (!r) unread.push("rating");
     if (!r) notes.push(`Rating “${get("rating")}” doesn’t fit out of ${options.ratingScale}, so it’s left blank.`);
     if (r?.note) notes.push(r.note);
     const rating = r?.rating ?? null;
@@ -286,22 +293,28 @@ export function planImport(header: string[], rows: { row: number; cells: string[
 
     const isbnText = get("isbn").replace(/^="?|"$/g, "");
     const isbn = normalizeIsbn(isbnText);
+    if (isbnText && !isbn) unread.push("isbn");
     if (isbnText && !isbn) notes.push(`ISBN “${isbnText}” doesn’t check out, so it’s left blank.`);
     const pagesText = get("pages").replace(/[,\s]/g, "");
     const pages = /^\d{1,5}$/.test(pagesText) && Number(pagesText) > 0 ? Number(pagesText) : null;
+    if (pagesText && !pages) unread.push("pages");
     if (pagesText && !pages) notes.push(`Page count “${get("pages")}” isn’t a number, so it’s left blank.`);
     const publishedText = get("published");
     const published = publishedText ? readDate(publishedText, options.dateOrder) : null;
+    if (publishedText && !published) unread.push("published");
     if (publishedText && !published) notes.push(`Publication date “${publishedText}” isn’t a date I can read, so it’s left blank.`);
     // "The Broken Earth #2" carries its own number.
     const seriesText = /^(.*?)[\s,]*(?:#|book |vol\.? ?)(\d+(?:\.\d+)?)$/i.exec(get("series"));
     const seriesName = (seriesText ? seriesText[1] : get("series")).trim();
     const numberText = get("seriesNumber").replace(/^#|^book\s+/i, "") || seriesText?.[2] || "";
     const number = /^\d{1,4}(\.\d+)?$/.test(numberText) ? Number(numberText) : null;
+    if (numberText && number === null) unread.push("seriesNumber");
     if (numberText && number === null) notes.push(`Series number “${numberText}” isn’t a number, so it’s left blank.`);
     const format = readFormat(get("format"));
+    if (get("format") && !format) unread.push("format");
     if (get("format") && !format) notes.push(`Format “${get("format")}” isn’t print, ebook or audiobook, so it’s left blank.`);
     const source = readSource(get("source"));
+    if (get("source") && !source) unread.push("source");
     if (get("source") && !source) notes.push(`Source “${get("source")}” isn’t one I know, so it’s left blank.`);
 
     const isReading = status !== "want" && status !== "shelf";
@@ -372,7 +385,7 @@ export function planImport(header: string[], rows: { row: number; cells: string[
       notes.unshift("You’re already part-way through this one here.");
     } else if (match) notes.unshift("Adds to a book already on your shelf; only its blank details are filled in.");
 
-    return { row, action, title, author: authors.join(", "), status, rating, ended, notes: [...problems, ...notes], raw, book: problems.length ? null : book, reading: problems.length ? null : reading, tbr: status === "want", importKey };
+    return { row, action, title, author: authors.join(", "), status, rating, ended, notes: [...problems, ...notes], raw, book: problems.length ? null : book, reading: problems.length ? null : reading, tbr: status === "want", importKey, unread };
   });
   return { rows: planned, unknownStatuses: [...unknown] };
 }

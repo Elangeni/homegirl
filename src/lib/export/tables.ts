@@ -57,6 +57,8 @@ export const EXPORT_TABLES: { name: string; order: string[] }[] = [
   { name: "club_notes", order: ["id"] },
   { name: "book_imports", order: ["id"] },
   { name: "book_import_rows", order: ["import_id", "row_number"] },
+  { name: "book_sheets", order: ["owner_id"] },
+  { name: "book_sheet_rows", order: ["spreadsheet_id", "row_key"] },
   { name: "discovery_picks", order: ["item_key"] },
   { name: "fingerprint_feedback", order: ["claim_key"] },
   { name: "reading_syntheses", order: ["id"] },

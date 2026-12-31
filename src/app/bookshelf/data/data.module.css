@@ -203,3 +203,18 @@
   line-height: 21px;
   color: var(--muted);
 }
+
+.address {
+  overflow-wrap: anywhere;
+}
+
+.linkField {
+  width: min(100%, 520px);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+}

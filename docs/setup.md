@@ -71,6 +71,8 @@ New tables arrive as migrations in `supabase/migrations/`. Apply them before (or
 supabase db push
 ```
 
+`20261231000000_bookshelf_sheet_sync.sql` must be applied **before** deploying the Google Sheet sync. It only adds two tables.
+
 This is additive: it creates the enrichment run log, browsing preferences, Project Studio tables and the live intake pieces (the `nightly_runs` log and a private `inbound-email` bucket), and changes no existing rows.
 
 `20261222000000_flexible_windows.sql` must be applied **before** deploying the code that uses it: Project Studio reads its new column. The version of the app already running keeps working with it.
@@ -132,7 +134,20 @@ Works as soon as its migration is applied. Two optional extras, set in Vercel (P
 - `GOOGLE_BOOKS_API_KEY`: a second source for book lookups. Create it in the Google Cloud console with the Books API enabled, and restrict it to that API. Free.
 - `ANTHROPIC_API_KEY`: turns on **A closer reading, by Claude** on Insights → Reading fingerprint. It runs only when you press the button, keeps the answer, and stops at `BOOKSHELF_AI_MONTHLY_CAP_USD` a month (2 by default). It sends your ratings, tags and reviews to Anthropic. The model it uses needs an Anthropic account with standard 30-day data retention.
 
-### Moving your Google Sheets tracker in
+### Syncing your Google Sheet
+
+Keep updating your tracker in Google Sheets, and The Bookshelf reads it once a day (9:30 UTC). It's one way: Homegirl can only view the sheet. The sheet can stay private, shared with one robot account.
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), create a project (or use the one with your Books API key) and enable the **Google Sheets API**. Free.
+2. **IAM & Admin → Service Accounts → Create service account**. Give it any name and no roles.
+3. Open it: **Keys → Add key → Create new key → JSON**. A file downloads. It's a password: don't commit or share it.
+4. In Vercel, add `GOOGLE_SERVICE_ACCOUNT_KEY` (Production, sensitive) with the file's whole contents. The daily run also needs `SUPABASE_SECRET_KEY` and `CRON_SECRET` from section 3. Redeploy, then delete the downloaded file.
+5. In The Bookshelf: **More → Import & export → Your Google Sheet**. It shows the robot's address. In Google Sheets, **Share** the tracker with that address as a **Viewer**.
+6. Paste the sheet's link, check the columns and the preview, and press **Sync this sheet every day**.
+
+If your books are on pages named for years, every such page is synced, and a new year's page is picked up on its own as long as its columns have the same names. How it decides what to change is in [bookshelf.md](bookshelf.md#the-google-sheet-sync).
+
+### Moving a tracker in once
 
 1. In Google Sheets: **File → Download → Microsoft Excel** (or CSV for one sheet).
 2. In The Bookshelf: **More → Import & export**, choose the file, and pick the sheet if there are several.
